@@ -35,3 +35,40 @@ if __name__ == "__main__":
     assert (r["tp"],r["fp"],r["fn"],r["delays"]) == (1,2,0,[0])
     assert score([], [1])["fn"] == 1
     print("4 synthetic assertions passed")
+
+def score_split(alerts, reference, start, stop, window=3):
+    """Inclusive start, exclusive stop; censor incomplete boundary windows.
+    Collapse onsets BEFORE splitting, and exclude alerts potentially matching
+    references outside the eligible interval. Report excluded counts.
+    """
+    if window < 0 or stop-start <= 2*window:
+        raise ValueError("invalid observation interval")
+    a=onset_sessions(alerts)
+    e=sorted(set(reference))
+    eligible=[y for y in e if start <= y < stop-window]
+    excluded=[y for y in e if y not in eligible]
+    inside=[x for x in a if start <= x < stop]
+    # Boundary ambiguity: do not count alerts attributable to censored events.
+    clean=[x for x in inside if not any(0 <= x-y <= window for y in excluded)]
+    # Also censor reference events whose matching windows overlap excluded events.
+    ambiguous=[y for y in eligible if any(abs(y-z)<=window for z in excluded)]
+    eligible=[y for y in eligible if y not in ambiguous]
+    clean=[x for x in clean if not any(0 <= x-y <= window for y in ambiguous)]
+    r=score(clean,eligible,window)
+    r.update(alert_count=len(clean),reference_count=len(eligible),
+             excluded_alerts=len(inside)-len(clean),
+             excluded_references=sum(start<=y<stop for y in e)-len(eligible))
+    return r
+
+def test_split():
+    r=score_split([9,10,11,15,22,29],[9,15,20,25,28],10,30)
+    assert (r["tp"],r["fp"],r["fn"],r["delays"]) == (2,0,0,[0,2])
+    assert r["excluded_references"] == 2
+    assert r["excluded_alerts"] == 1
+    r=score_split([12,18],[12,15,20],10,30)
+    assert (r["tp"],r["fp"],r["fn"]) == (2,0,1)
+    assert score_split([],[],10,30)["precision"] is None
+
+if __name__ == "__main__":
+    test_split()
+    print("split boundary assertions passed")
