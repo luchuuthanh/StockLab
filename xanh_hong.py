@@ -3,7 +3,7 @@ import pandas as pd
 
 
 def daily_zones(history):
-    bars = history.sort_values("date").drop_duplicates("date", keep="last").copy()
+    bars = history.sort_values("date", kind="stable").drop_duplicates("date", keep="last").copy()
     close = bars["close"]
     for length in (8, 21, 100, 200):
         bars[f"EMA{length}"] = close.ewm(span=length, adjust=False, min_periods=length).mean()
@@ -16,6 +16,10 @@ def daily_zones(history):
     resistance = bars["high"].shift().rolling(20).max()
     bars["Hỗ trợ"], bars["Kháng cự"] = support, resistance
     bars["Hồi từ hỗ trợ"] = bars["low"].le(support) & close.gt(support) & close.gt(bars["open"])
+    # The preceding candle must set or match the lowest low in its 20-bar window.
+    previous_low = bars["low"].shift()
+    at_twenty_bar_low = previous_low.eq(support)
+    bars["Hồi sau đáy 20 phiên"] = at_twenty_bar_low & close.gt(bars["high"].shift()) & close.gt(bars["open"])
     bars["Hồi T+"] = fast.gt(slow) & close.gt(fast) & close.shift().le(fast.shift())
     bars["Cảnh báo chỉnh"] = fast.lt(slow) & fast.shift().ge(slow.shift())
     return bars
@@ -41,6 +45,7 @@ def render_zones(history, start, symbol):
         fig.add_scatter(x=visible["date"], y=visible[column], name=column,
                         mode="lines", line=dict(color=color, width=1.3))
     for signal, anchor, marker in (("Hồi từ hỗ trợ", "low", "diamond"),
+                                   ("Hồi sau đáy 20 phiên", "low", "star"),
                                    ("Hồi T+", "low", "triangle-up"),
                                    ("Cảnh báo chỉnh", "high", "triangle-down")):
         hits = visible.loc[visible[signal]]
@@ -52,5 +57,6 @@ def render_zones(history, start, symbol):
     st.caption("Công thức thử nghiệm StockLab trên D1. Dải EMA8/21 xanh khi EMA8 ≥ EMA21. "
                "Hỗ trợ và kháng cự lấy đáy thấp nhất và đỉnh cao nhất của 20 phiên trước. "
                "Hồi từ hỗ trợ khi nến xanh chạm hoặc xuyên hỗ trợ rồi đóng trên mức đó. "
+               "Dấu sao đánh dấu phiên xanh đóng trên đỉnh phiên trước, sau khi phiên trước tạo đáy 20 phiên. "
                "Hồi T+ khi giá cắt lên EMA8 trong vùng xanh. Cảnh báo chỉnh khi EMA8 cắt xuống EMA21. "
                "Tín hiệu phiên đang giao dịch có thể thay đổi đến lúc đóng cửa.")
