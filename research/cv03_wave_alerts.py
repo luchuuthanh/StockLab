@@ -22,7 +22,8 @@ def features(data):
         d[f"range{n}"]=100*(d.high.rolling(n).max()/d.low.rolling(n).min()-1)
     return d
 
-def alerts(data,near=3,band=10,hot=8):
+def alerts(data,near=3,band=10,hot=8,regroup_near=2):
+    if regroup_near not in (1,2): raise ValueError('regroup_near must be 1 or 2')
     d=features(data)
     c=d.close
     near20=(100*(c/d.sma20-1)).abs()<=near
@@ -53,7 +54,7 @@ def alerts(data,near=3,band=10,hot=8):
             elif stable and (near20.iloc[i] or near30.iloc[i]):
                 start=i; flags.append("bat_dau_gom")
         if waiting:
-            if near30.iloc[i]:
+            if abs(dist)<=regroup_near:
                 waiting=False
                 if stable and obv_ok and r.slope30>=0:
                     start=i; flags.append("tai_gom")
@@ -70,10 +71,10 @@ def alerts(data,near=3,band=10,hot=8):
         if r.macd>0 and obv_ok and r.close>r.sma30:
             active=True; flags.append("song_duy_tri")
         if active and down.iloc[i]:
-            flags.append("song_dieu_chinh" if r.macd>0 or obv_ok else "vung_ban_xac_nhan")
+            flags.append("song_dieu_chinh")
         if active and any(p.startswith("RSI") for p in pk):
             flags.append("canh_bao_vung_ban")
-        if active and ("MACD" in pk and any(p.startswith("RSI") for p in pk) or (r.macd<0 and not obv_ok and r.ema7<r.sma30)):
+        if active and "RSI_long" in pk and r.macd<0:
             flags.append("vung_ban_xac_nhan")
         if "vung_ban_xac_nhan" in flags: active=False
         for f in dict.fromkeys(flags):
