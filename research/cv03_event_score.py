@@ -36,14 +36,21 @@ if __name__ == "__main__":
     assert score([], [1])["fn"] == 1
     print("4 synthetic assertions passed")
 
-def score_split(alerts, reference, start, stop, window=3):
+def score_split(alerts, reference, start, stop, window=3, *, alert_kind="state"):
     """Inclusive start, exclusive stop; censor incomplete boundary windows.
-    Collapse onsets BEFORE splitting, and exclude alerts potentially matching
+    For one symbol and alert type, use 'state' for daily observations or
+    'event' for distinct event dates. Collapse states before splitting.
+    Exclude alerts potentially matching
     references outside the eligible interval. Report excluded counts.
     """
     if window < 0 or stop-start <= 2*window:
         raise ValueError("invalid observation interval")
-    a=onset_sessions(alerts)
+    if alert_kind == "state":
+        a = onset_sessions(alerts)
+    elif alert_kind == "event":
+        a = sorted(set(alerts))
+    else:
+        raise ValueError("alert_kind must be 'state' or 'event'")
     e=sorted(set(reference))
     eligible=[y for y in e if start <= y < stop-window]
     excluded=[y for y in e if y not in eligible]
@@ -68,6 +75,9 @@ def test_split():
     r=score_split([12,18],[12,15,20],10,30)
     assert (r["tp"],r["fp"],r["fn"]) == (2,0,1)
     assert score_split([],[],10,30)["precision"] is None
+    for kind, expected in (("state", (1, 0, 1)), ("event", (2, 0, 0))):
+        result = score_split([12, 13, 13], [12, 13], 0, 30, alert_kind=kind)
+        assert (result["tp"], result["fp"], result["fn"]) == expected
 
 if __name__ == "__main__":
     test_split()
