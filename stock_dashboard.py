@@ -859,6 +859,9 @@ def render_stock_dashboard():
                 from lightweight_chart import render_lightweight_chart
                 render_lightweight_chart(chart, selected, timeframe=timeframe)
                 st.caption("Mũi tên của Bộ chỉ báo mua bán được tính theo khung nến đang chọn.")
+                if timeframe == "1D" and st.toggle("Xanh Hồng thử nghiệm", key="stocklab_xanh_hong"):
+                    from xanh_hong import render_zones
+                    render_zones(clean_chart, start, selected)
                 st.dataframe(chart.tail(30).sort_values("date", ascending=False), use_container_width=True, hide_index=True)
         except Exception as exc:
             st.error(f"Không tải được biểu đồ {selected}: {exc}")
