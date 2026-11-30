@@ -17,11 +17,15 @@ jobs:
       - run: python3 research/cv03_warning_state.py
       - run: python3 research/cv03_structure_reference.py
       - run: python3 -m pip install pandas requests lxml streamlit
+      - run: python3 research/sl_dq01.py
       - name: Real OHLCV coverage pilot
         run: |
           python3 - <<'PY'
           import pandas as pd
           from cophieu68_import import fetch_cophieu68_history
+          from research.sl_dq01 import audit
+          from research.sl_dq01_source_probe import probe
+          import json
           end=pd.Timestamp.now(tz="Asia/Ho_Chi_Minh").tz_localize(None).normalize()
           start=end-pd.DateOffset(years=5)
           failed=[]
@@ -35,7 +39,16 @@ jobs:
                   print(symbol,"invalid rows",d.loc[bad].to_string(index=False),flush=True)
                   print(symbol,"latest rows",d.tail(2).to_string(index=False),flush=True)
                   d=d.loc[d.date<end].copy()
-                  invalid=int(bad.loc[d.index].sum())
+                  d.to_csv(out/f"{symbol}-raw.csv",index=False)
+                  quality=audit(d)
+                  invalid=len(quality["quarantine"])
+                  if invalid:
+                      quality["quarantine"].to_csv(out/f"{symbol}-dq-quarantine.csv",index=False)
+                      candidates=[]
+                      for day in quality["quarantine"].date.drop_duplicates().head(20):
+                          try: candidates.append(probe(symbol,pd.Timestamp(day).strftime("%Y-%m-%d")))
+                          except Exception as exc: candidates.append(dict(symbol=symbol,date=str(day),status="failed",error_type=type(exc).__name__))
+                      (out/f"{symbol}-source-probe.json").write_text(json.dumps(candidates,ensure_ascii=False,indent=2))
                   if invalid:
                       d.loc[bad.loc[d.index]].to_csv(out/f"{symbol}-invalid-ohlcv.csv",index=False)
                       d.to_csv(out/f"{symbol}-raw-quarantine.csv",index=False)
@@ -46,6 +59,7 @@ jobs:
                   d=d.sort_values("date").reset_index(drop=True)
                   assert not d.date.duplicated().any()
                   assert d[["open","high","low","close","volume"]].notna().all().all()
+                  d.to_csv(out/f"{symbol}-clean-provisional.csv",index=False)
                   close=d.close
                   d["ema7"]=close.ewm(span=7,adjust=False,min_periods=7).mean()
                   d["sma30"]=close.rolling(30).mean()
