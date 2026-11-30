@@ -1,0 +1,72 @@
+name: WATCH-TEST01
+on:
+  push:
+    branches: [research/watch-test01]
+    paths: ['.github/workflows/watch-test01.yml']
+permissions:
+  contents: read
+concurrency:
+  group: watch-test01
+  cancel-in-progress: false
+jobs:
+  interrupt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Create checkpoint and simulate interruption
+        run: |
+          python - <<'PY'
+          import json,time
+          from pathlib import Path
+          Path('checkpoint.json').write_text(json.dumps({'completed':[1,2], 'deadline':time.time()-1,'state':'interrupted'}))
+          print('CHECKPOINT saved; intentional interruption')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: watch-checkpoint
+          path: checkpoint.json
+          retention-days: 1
+      - name: Intentional failure
+        run: exit 42
+  watch:
+    needs: interrupt
+    if: ${{ always() && needs.interrupt.result == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: watch-checkpoint
+      - name: Detect overdue and resume with exclusive lock
+        run: |
+          python - <<'PY'
+          import json,time,fcntl
+          from pathlib import Path
+          p=Path('checkpoint.json')
+          with open('watch.lock','w') as lock:
+              fcntl.flock(lock,fcntl.LOCK_EX)
+              with open('watch.lock','r') as second:
+                  try:
+                      fcntl.flock(second,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                  except BlockingIOError:
+                      print('PASS concurrent lock rejection')
+                  else:
+                      raise AssertionError('duplicate lock allowed')
+              s=json.loads(p.read_text())
+              assert s['deadline']<time.time() and s['state']=='interrupted'
+              print('PASS overdue interruption detected')
+              assert s['completed']==[1,2]
+              s['completed'].append(3)
+              s['state']='complete'
+              tmp=p.with_suffix('.tmp')
+              tmp.write_text(json.dumps(s))
+              tmp.replace(p)
+              assert json.loads(p.read_text())['completed']==[1,2,3]
+              print('PASS resumed checkpoint without repeating completed steps')
+              print('PASS recovery result',s)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: watch-recovered
+          path: checkpoint.json
+          retention-days: 1
