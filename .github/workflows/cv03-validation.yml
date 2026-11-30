@@ -13,6 +13,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: python3 research/cv03_event_score.py
+      - run: python3 research/cv03_warning_state.py
+      - run: python3 research/cv03_structure_reference.py
       - run: python3 -m pip install pandas requests lxml streamlit
       - name: Real OHLCV coverage pilot
         run: |
@@ -75,6 +77,32 @@ jobs:
                       if pending and d.macd.iloc[t]<0:
                           d.loc[t,"wave_end_candidate"]=True
                           pending=False
+                  from research.cv03_warning_state import wave_status
+                  from research.cv03_structure_reference import reference_events
+                  from research.cv03_event_score import score_split
+                  active=None
+                  states=[]; delays=[]
+                  for t in range(len(d)):
+                      if d.rsi_bear_long.iloc[t] and active is None: active=t
+                      lag=t-active if active is not None else None
+                      state=wave_status(active is not None,bool(d.rsi_bear_short.iloc[t]),d.macd.iloc[t],lag)
+                      states.append(state)
+                      delays.append(lag)
+                      if state=="confirmed_wave_end": active=None
+                  d["warning_state"]=states
+                  d["warning_age"]=delays
+                  d["review_over_5"]=(d.warning_age>5)&(d.warning_state=="wave_end_warning_pending")
+                  refs=reference_events(d.high.tolist(),d.low.tolist(),d.close.tolist())
+                  alerts=[t for t,s in enumerate(states) if s=="confirmed_wave_end"]
+                  d["structure_reference"]=d.index.isin(refs)
+                  metrics=[]
+                  for split,lo,hi in (("development",0,int(len(d)*.7)),("holdout",int(len(d)*.7),len(d))):
+                      for w in (3,5,7,9):
+                          r=score_split(alerts,refs,lo,hi,w,alert_kind="event")
+                          metrics.append(dict(symbol=symbol,split=split,window=w,**r))
+                  pd.DataFrame(metrics).to_csv(out/f"{symbol}-structure-pilot.csv",index=False)
+                  print(symbol,"structure pilot",metrics,flush=True)
+                  print(symbol,"warning states",d.warning_state.value_counts().to_dict(),"pending over 5",int(d.review_over_5.sum()),flush=True)
                   print(symbol,"divergence pilot", {k:int(d[k].sum()) for k in ["rsi_bear_short","rsi_bear_long","wave_end_candidate"]},flush=True)
                   # Forward outcomes are evaluation labels only, never signal inputs.
                   rows=[]
