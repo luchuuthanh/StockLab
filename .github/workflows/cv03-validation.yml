@@ -2,7 +2,7 @@ name: CV03 Research & Validation
 on:
   push:
     branches: [research/cv03-wave-alerts]
-    paths: ['research/cv03*', '.github/workflows/cv03-validation.yml']
+    paths: ['research/cv03*', 'research/sl_dq01*', '.github/workflows/cv03-validation.yml']
   workflow_dispatch:
 permissions:
   contents: read
