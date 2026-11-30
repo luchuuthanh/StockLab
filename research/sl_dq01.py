@@ -16,7 +16,7 @@ def audit(raw, expected_dates=None):
     bad=flags.any(axis=1)
     missing=[] if expected_dates is None else sorted(set(pd.to_datetime(expected_dates).normalize())-set(dates.dropna()))
     quarantine=d.loc[bad].copy()
-    quarantine["reason"]=flags.loc[bad].apply(lambda r:",".join(r.index[r]),axis=1)
+    quarantine["reason"]=[",".join(flags.columns[row]) for row in flags.loc[bad].to_numpy(dtype=bool)]
     chart=d.copy()
     chart.loc[bad,["open","high","low","close","volume"]]=np.nan
     return dict(passed=not bad.any() and not missing,quarantine=quarantine,chart=chart,missing=missing,calendar_verified=expected_dates is not None)
@@ -31,4 +31,6 @@ if __name__=="__main__":
     assert d.equals(before)
     assert audit(d.iloc[1:])["passed"]
     assert not audit(pd.concat([d.iloc[1:]]*2,ignore_index=True))["passed"]
+    assert audit(d.iloc[:0])["quarantine"].empty
+    assert audit(d.iloc[1:])["quarantine"].empty
     print("SL-DQ01 synthetic tests passed")
