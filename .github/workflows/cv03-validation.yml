@@ -247,10 +247,27 @@ jobs:
           if failed: raise SystemExit("Coverage pilot failed: "+",".join(failed))
           print("Basic coverage passed; independent calendar and source QA still required")
           PY
+      - name: GM-10 evidence
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os,json,csv,html
+          from pathlib import Path
+          p=Path("cv03-pilot"); p.mkdir(exist_ok=True)
+          files=sorted(x.name for x in p.glob("*.csv"))
+          failed=p/"failed-symbols.csv"
+          bad=list(csv.DictReader(failed.open())) if failed.exists() else None
+          report=dict(run=os.environ["GITHUB_RUN_ID"],commit=os.environ["GITHUB_SHA"],url=os.environ["GITHUB_SERVER_URL"]+"/"+os.environ["GITHUB_REPOSITORY"]+"/actions/runs/"+os.environ["GITHUB_RUN_ID"],files=files,failed=bad,coverage_manifest_present=failed.exists())
+          (p/"gm10.json").write_text(json.dumps(report,indent=2))
+          lines=["GM-10 CV03 evidence","Run "+report["run"],"Commit "+report["commit"],"CSV files: "+str(len(files)),"Failed: "+str(bad) if bad is not None else "Failure manifest missing"]
+          svg='<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="240"><rect width="1200" height="240" fill="white"/>'+''.join('<text x="20" y="'+str(35+i*38)+'" font-size="18">'+html.escape(s[:110])+'</text>' for i,s in enumerate(lines))+'</svg>'
+          (p/"gm10.svg").write_text(svg)
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f: f.write("## GM-10 evidence\n"+ "\n".join(lines)+"\n")
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: cv03-indicator-pilot
-          path: cv03-pilot/*.csv
+          path: cv03-pilot/
           retention-days: 3
           if-no-files-found: error
