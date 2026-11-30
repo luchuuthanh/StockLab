@@ -76,6 +76,18 @@ jobs:
                           d.loc[t,"wave_end_candidate"]=True
                           pending=False
                   print(symbol,"divergence pilot", {k:int(d[k].sum()) for k in ["rsi_bear_short","rsi_bear_long","wave_end_candidate"]},flush=True)
+                  # Forward outcomes are evaluation labels only, never signal inputs.
+                  rows=[]
+                  for signal in ("rsi_bear_short","rsi_bear_long","wave_end_candidate","ema7_cross_down_sma30"):
+                      for horizon in (5,7,10,20,30,60):
+                          for threshold in (0.01,0.02,0.03,0.05):
+                              for split,lo,hi in (("development",0,int(len(d)*.7)),("holdout",int(len(d)*.7),len(d))):
+                                  idx=[i for i in range(lo,hi-horizon) if d[signal].iloc[i]]
+                                  returns=[float(d.close.iloc[i+horizon]/d.close.iloc[i]-1) for i in idx]
+                                  hits=sum(x<=-threshold for x in returns)
+                                  rows.append(dict(symbol=symbol,signal=signal,horizon=horizon,threshold=threshold,split=split,n=len(idx),hits=hits,not_hit=len(idx)-hits,rate=hits/len(idx) if idx else None))
+                  pd.DataFrame(rows).to_csv(out/f"{symbol}-outcomes.csv",index=False)
+                  print(symbol,"holdout 10-session 3pct decline", [x for x in rows if x["split"]=="holdout" and x["horizon"]==10 and x["threshold"]==.03],flush=True)
                   d.to_csv(out/f"{symbol}.csv",index=False)
                   print(symbol,"indicator pilot", {k:int(d[k].sum()) for k in ["near_sma30_1","near_sma30_2","macd_cross_up_zero","ema7_cross_down_sma30"]},flush=True)
               except Exception as exc:
