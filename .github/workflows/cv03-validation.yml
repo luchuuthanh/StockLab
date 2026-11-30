@@ -216,6 +216,23 @@ jobs:
                               rowsabc.append(dict(symbol=symbol,method=name,date=str(d.date.iloc[t]),split="holdout" if t>=int(len(d)*.7) else "development",delay=lag,horizon=h,observed=len(future),complete=len(future)==h,max_gain_pct=100*(future.high.max()/d.close.iloc[t]-1) if len(future) else None,return_pct=100*(future.close.iloc[-1]/d.close.iloc[t]-1) if len(future)==h else None))
                   pd.DataFrame(rowsabc).to_csv(out/f"{symbol}-ABC-events.csv",index=False)
                   print(symbol,"ABC holdout",[r for r in comparison if r["split"]=="holdout" and r["window"]==7],flush=True)
+                  # Sequential control: every legacy alert is retained, independent of B.
+                  sequential=[]
+                  for n in alerts:
+                      cross=False; long_seen=False; end_t=None
+                      for t in range(n,len(d)):
+                          if d.ema7_cross_down_sma30.iloc[t]: cross=True
+                          if d.rsi_bear_long.iloc[t]: long_seen=True
+                          if d.ema7.iloc[t]>=d.sma30.iloc[t]: cross=False
+                          if cross and long_seen and d.macd.iloc[t]<0:
+                              end_t=t; break
+                      stop=end_t if end_t is not None else len(d)-1
+                      for h in (5,7,10,20,30,60):
+                          future=d.iloc[n+1:min(n+h,stop)+1]
+                          sequential.append(dict(symbol=symbol,legacy_date=str(d.date.iloc[n]),split="holdout" if n>=int(len(d)*.7) else "development",horizon=h,observed=len(future),status="confirmed" if end_t is not None and end_t<=n+h else "pending",confirmation_date=str(d.date.iloc[end_t]) if end_t is not None and end_t<=n+h else None,delay=end_t-n if end_t is not None and end_t<=n+h else None,max_gain_pct=100*(future.high.max()/d.close.iloc[n]-1) if len(future) else None,macd_at_N=d.macd.iloc[n],ema_cross_at_N=bool(d.ema7_cross_down_sma30.iloc[n]),rsi_long_at_N=bool(d.rsi_bear_long.iloc[n])))
+                  assert len(sequential)==len(alerts)*6
+                  pd.DataFrame(sequential).to_csv(out/f"{symbol}-sequential-control.csv",index=False)
+                  print(symbol,"sequential holdout",[r for r in sequential if r["split"]=="holdout" and r["horizon"]==60],flush=True)
                   d.to_csv(out/f"{symbol}.csv",index=False)
                   print(symbol,"indicator pilot", {k:int(d[k].sum()) for k in ["near_sma30_1","near_sma30_2","macd_cross_up_zero","ema7_cross_down_sma30"]},flush=True)
               except Exception as exc:
