@@ -1,0 +1,16 @@
+name: CV03 Research & Validation
+on:
+  push:
+    branches: [research/cv03-wave-alerts]
+    paths: ['research/cv03*', '.github/workflows/cv03-validation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scoring:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Synthetic scoring checks (not market-data acceptance)
+        run: python3 research/cv03_event_score.py
