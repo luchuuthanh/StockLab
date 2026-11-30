@@ -88,6 +88,31 @@ jobs:
                                   rows.append(dict(symbol=symbol,signal=signal,horizon=horizon,threshold=threshold,split=split,n=len(idx),hits=hits,not_hit=len(idx)-hits,rate=hits/len(idx) if idx else None))
                   pd.DataFrame(rows).to_csv(out/f"{symbol}-outcomes.csv",index=False)
                   print(symbol,"holdout 10-session 3pct decline", [x for x in rows if x["split"]=="holdout" and x["horizon"]==10 and x["threshold"]==.03],flush=True)
+                  # Separate temporary pullback from sustained decline using price-only labels.
+                  import math
+                  results=[]
+                  for split,lo,hi in (("development",0,int(len(d)*.7)),("holdout",int(len(d)*.7),len(d))):
+                      for h in (10,20,30,60):
+                          for threshold in (.02,.03,.05):
+                              for signal in ("rsi_bear_short","rsi_bear_long","wave_end_candidate","ema7_cross_down_sma30"):
+                                  counts=dict(tp=0,fp=0,fn=0,tn=0)
+                                  for i in range(lo,hi-h):
+                                      if i<30: continue
+                                      future=d.close.iloc[i+1:i+h+1]
+                                      base=d.close.iloc[i]
+                                      label=bool(future.iloc[-1]<=base*(1-threshold) and (future<=base*(1-threshold)).sum()>=h//2)
+                                      pred=bool(d[signal].iloc[i])
+                                      counts["tp" if pred and label else "fp" if pred else "fn" if label else "tn"]+=1
+                                  n=counts["tp"]+counts["fp"]
+                                  p=counts["tp"]/n if n else None
+                                  recall=counts["tp"]/(counts["tp"]+counts["fn"]) if counts["tp"]+counts["fn"] else None
+                                  z=1.96
+                                  ci=[(p+z*z/(2*n)+s*z*math.sqrt(p*(1-p)/n+z*z/(4*n*n)))/(1+z*z/n) for s in (-1,1)] if n else [None,None]
+                                  results.append(dict(symbol=symbol,split=split,horizon=h,threshold=threshold,signal=signal,**counts,precision=p,recall=recall,wilson_low=ci[0],wilson_high=ci[1]))
+                  pd.DataFrame(results).to_csv(out/f"{symbol}-daily-proxy.csv",index=False)
+                  for row in results:
+                      if row["split"]=="holdout" and row["horizon"]==20 and row["threshold"]==.03:
+                          print("daily decline proxy",row,flush=True)
                   d.to_csv(out/f"{symbol}.csv",index=False)
                   print(symbol,"indicator pilot", {k:int(d[k].sum()) for k in ["near_sma30_1","near_sma30_2","macd_cross_up_zero","ema7_cross_down_sma30"]},flush=True)
               except Exception as exc:
