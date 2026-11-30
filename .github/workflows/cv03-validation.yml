@@ -243,10 +243,12 @@ jobs:
               except Exception as exc:
                   print(symbol,type(exc).__name__,str(exc),flush=True)
                   failed.append(symbol)
+          pd.DataFrame({"symbol":failed}).to_csv(out/"failed-symbols.csv",index=False)
           if failed: raise SystemExit("Coverage pilot failed: "+",".join(failed))
           print("Basic coverage passed; independent calendar and source QA still required")
           PY
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: cv03-indicator-pilot
           path: cv03-pilot/*.csv
