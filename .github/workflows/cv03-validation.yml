@@ -189,6 +189,33 @@ jobs:
                   print(symbol,"three-condition holdout",[r for r in records if r["split"]=="holdout" and r["horizon"]==60],flush=True)
                   for w in (3,5,7,9):
                       print(symbol,"three-condition structure",w,score_split([t for t,lag in confirmed],refs,int(len(d)*.7),len(d),w,alert_kind="event"),flush=True)
+                  # C: preserve legacy end candidate as a watch trigger, not a confirmed exit.
+                  # Require all three conditions before closing that watch.
+                  watch=None; long_seen=False; cross_seen=False; combined=[]
+                  for t in range(len(d)):
+                      if watch is None and d.wave_end_candidate.iloc[t]:
+                          watch=t; long_seen=True
+                          cross_seen=bool(d.ema7.iloc[t]<d.sma30.iloc[t] and d.ema7_cross_down_sma30.iloc[:t+1].any())
+                      if watch is None: continue
+                      if d.ema7_cross_down_sma30.iloc[t]: cross_seen=True
+                      if d.rsi_bear_long.iloc[t]: long_seen=True
+                      if d.ema7.iloc[t]>=d.sma30.iloc[t]: cross_seen=False
+                      if cross_seen and long_seen and d.macd.iloc[t]<0:
+                          combined.append((t,t-watch)); watch=None
+                  comparison=[]
+                  for name,events in (("A_legacy",[(t,0) for t in alerts]),("B_three",confirmed),("C_combined",combined)):
+                      for split,lo,hi in (("development",0,int(len(d)*.7)),("holdout",int(len(d)*.7),len(d))):
+                          for w in (3,5,7,9):
+                              comparison.append(dict(symbol=symbol,method=name,split=split,window=w,**score_split([t for t,lag in events],refs,lo,hi,w,alert_kind="event")))
+                  pd.DataFrame(comparison).to_csv(out/f"{symbol}-ABC-score.csv",index=False)
+                  rowsabc=[]
+                  for name,events in (("A_legacy",[(t,0) for t in alerts]),("B_three",confirmed),("C_combined",combined)):
+                      for t,lag in events:
+                          for h in (5,7,10,20,30,60):
+                              future=d.iloc[t+1:t+h+1]
+                              rowsabc.append(dict(symbol=symbol,method=name,date=str(d.date.iloc[t]),split="holdout" if t>=int(len(d)*.7) else "development",delay=lag,horizon=h,observed=len(future),complete=len(future)==h,max_gain_pct=100*(future.high.max()/d.close.iloc[t]-1) if len(future) else None,return_pct=100*(future.close.iloc[-1]/d.close.iloc[t]-1) if len(future)==h else None))
+                  pd.DataFrame(rowsabc).to_csv(out/f"{symbol}-ABC-events.csv",index=False)
+                  print(symbol,"ABC holdout",[r for r in comparison if r["split"]=="holdout" and r["window"]==7],flush=True)
                   d.to_csv(out/f"{symbol}.csv",index=False)
                   print(symbol,"indicator pilot", {k:int(d[k].sum()) for k in ["near_sma30_1","near_sma30_2","macd_cross_up_zero","ema7_cross_down_sma30"]},flush=True)
               except Exception as exc:
