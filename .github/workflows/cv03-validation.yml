@@ -67,14 +67,21 @@ jobs:
                   if invalid:
                       d.loc[bad.loc[d.index]].to_csv(out/f"{symbol}-invalid-ohlcv.csv",index=False)
                       d.to_csv(out/f"{symbol}-raw-quarantine.csv",index=False)
+                  raw_invalid=invalid
+                  research_repaired=False
+                  if invalid and len(audit(trial)["quarantine"])==0:
+                      d=trial.copy()
+                      invalid=0
+                      research_repaired=True
                   ok=len(d)>=1100 and d.date.min()<=start and d.date.max()>=end-pd.Timedelta(days=7) and not invalid
                   print(symbol,len(d),d.date.min(),d.date.max(),"invalid",invalid,"coverage",bool(ok),flush=True)
-                  diagnostics.append(dict(symbol=symbol,rows=len(d),first=str(d.date.min()),last=str(d.date.max()),required_start=str(start),invalid=invalid,coverage=bool(ok)))
+                  diagnostics.append(dict(symbol=symbol,rows=len(d),first=str(d.date.min()),last=str(d.date.max()),required_start=str(start),invalid=invalid,raw_invalid=raw_invalid,research_repaired=research_repaired,coverage=bool(ok)))
                   if not ok: failed.append(symbol); continue
                   d=d.sort_values("date").reset_index(drop=True)
                   assert not d.date.duplicated().any()
                   assert d[["open","high","low","close","volume"]].notna().all().all()
                   d.to_csv(out/f"{symbol}-clean-provisional.csv",index=False)
+                  if research_repaired: print(symbol,"RESEARCH ONLY: repaired input, independent QA pending",flush=True)
                   close=d.close
                   d["ema7"]=close.ewm(span=7,adjust=False,min_periods=7).mean()
                   d["sma30"]=close.rolling(30).mean()
