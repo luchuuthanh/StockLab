@@ -113,6 +113,25 @@ jobs:
                   for row in results:
                       if row["split"]=="holdout" and row["horizon"]==20 and row["threshold"]==.03:
                           print("daily decline proxy",row,flush=True)
+                  # Compare bounded confirmation windows; do not change original signals.
+                  windows=[]
+                  for w in (3,5,7,9,15,20):
+                      last=None
+                      events=[]
+                      for t in range(len(d)):
+                          if d.macd_cross_up_zero.iloc[t]: last=None
+                          if d.rsi_bear_long.iloc[t]: last=t
+                          if last is not None and t-last>w: last=None
+                          if last is not None and d.macd.iloc[t]<0:
+                              events.append((t,t-last)); last=None
+                      for split,lo,hi in (("development",0,int(len(d)*.7)),("holdout",int(len(d)*.7),len(d))):
+                          for h in (5,7,10,20,30,60):
+                              for threshold in (.01,.02,.03,.04,.05):
+                                  sample=[(t,lag) for t,lag in events if lo<=t<hi-h]
+                                  hits=sum(d.close.iloc[t+h]<=d.close.iloc[t]*(1-threshold) for t,lag in sample)
+                                  windows.append(dict(symbol=symbol,window=w,split=split,horizon=h,threshold=threshold,n=len(sample),hits=hits,rate=hits/len(sample) if sample else None,mean_delay=sum(lag for t,lag in sample)/len(sample) if sample else None))
+                  pd.DataFrame(windows).to_csv(out/f"{symbol}-bounded-confirmation.csv",index=False)
+                  print(symbol,"bounded confirmation holdout",[x for x in windows if x["split"]=="holdout" and x["horizon"]==20 and x["threshold"]==.03],flush=True)
                   d.to_csv(out/f"{symbol}.csv",index=False)
                   print(symbol,"indicator pilot", {k:int(d[k].sum()) for k in ["near_sma30_1","near_sma30_2","macd_cross_up_zero","ema7_cross_down_sma30"]},flush=True)
               except Exception as exc:
