@@ -1,0 +1,2 @@
+# CV03 — Giao cắt giả / mua tiếp diễn
+Chủ sở hữu xác định EMA7 cắt xuống SMA30 rồi cắt lên lại sau 1 hoặc 2 phiên giao dịch là giao cắt giả, tín hiệu mua tiếp diễn tại phiên cắt lên. Không hồi tố. Từ phiên thứ 3 không thuộc quy tắc này. Giữ tín hiệu cảnh báo cũ độc lập. Kiểm định riêng GAS, VCB, BID, sau đó mở rộng mẫu; so sánh lợi suất 5/7/10/20 phiên, drawdown, MACD/RSI và tỷ lệ thất bại. AI-CR: phân loại theo quy ước không chứng minh lợi nhuận; không tự thêm điều kiện lọc vào quy tắc gốc. Chưa triển khai production hoặc nghiệm thu.
