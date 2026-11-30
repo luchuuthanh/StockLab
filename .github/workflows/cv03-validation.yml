@@ -26,6 +26,7 @@ jobs:
           from research.sl_dq01 import audit
           from research.sl_dq01_source_probe import probe
           import json
+          from research.sl_dq01_reconcile import candidate
           end=pd.Timestamp.now(tz="Asia/Ho_Chi_Minh").tz_localize(None).normalize()
           start=end-pd.DateOffset(years=5)
           failed=[]
@@ -49,6 +50,20 @@ jobs:
                           try: candidates.append(probe(symbol,pd.Timestamp(day).strftime("%Y-%m-%d")))
                           except Exception as exc: candidates.append(dict(symbol=symbol,date=str(day),status="failed",error_type=type(exc).__name__))
                       (out/f"{symbol}-source-probe.json").write_text(json.dumps(candidates,ensure_ascii=False,indent=2))
+                      trial=d.copy()
+                      reviews=[]
+                      for item in candidates:
+                          match=trial.date.eq(pd.Timestamp(item["date"]))
+                          if match.sum()!=1: continue
+                          try:
+                              review=candidate(trial.loc[match].iloc[0],item)
+                              reviews.append(review)
+                              if review.get("ohlcv_valid") and review.get("volume_matches") and review.get("close_matches"):
+                                  for k in ("open","high","low","close","volume"): trial.loc[match,k]=review["candidate"][k]
+                          except Exception as exc: reviews.append(dict(status="failed",error_type=type(exc).__name__))
+                      (out/f"{symbol}-reconciliation.json").write_text(json.dumps(reviews,ensure_ascii=False,indent=2))
+                      trial.to_csv(out/f"{symbol}-research-repair.csv",index=False)
+                      print(symbol,"research repair remaining invalid",len(audit(trial)["quarantine"]),flush=True)
                   if invalid:
                       d.loc[bad.loc[d.index]].to_csv(out/f"{symbol}-invalid-ohlcv.csv",index=False)
                       d.to_csv(out/f"{symbol}-raw-quarantine.csv",index=False)
