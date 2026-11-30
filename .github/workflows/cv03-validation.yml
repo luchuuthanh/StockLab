@@ -33,7 +33,7 @@ jobs:
           diagnostics=[]
           from pathlib import Path
           out=Path("cv03-pilot"); out.mkdir(exist_ok=True)
-          for symbol in ("STB","SHB","CMG","MWG","FRT","PNJ","REE","DPM"):
+          for symbol in ("GAS","VCB","BID","CTG","TCB","MBB","ACB","VPB","HDB","VIB","TPB","SSI","HCM","VND","VCI","FTS","HPG","HSG","NKG","FPT","MSN","VNM","SAB","GEX","PC1","POW","PVD","PVT","PLX","DGC","DCM","BMP"):
               try:
                   d=fetch_cophieu68_history(symbol,max_pages=200,start_date=start)
                   bad=((d.high<d[["open","close","low"]].max(axis=1)) | (d.low>d[["open","close","high"]].min(axis=1)) | (d.volume<0) | (d[["open","high","low","close"]]<=0).any(axis=1))
