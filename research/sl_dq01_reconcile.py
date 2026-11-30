@@ -19,4 +19,4 @@ def candidate(row, probe):
     volume=int(f["Khối lượng"].replace(".",""))
     result=dict(symbol=probe["symbol"],date=probe["date"],**prices,volume=volume)
     valid=audit(pd.DataFrame([result]))["passed"]
-    return dict(status="review_required",source=probe["source"],factor=str(factor),candidate=result,ohlcv_valid=valid,volume_matches=volume==row["volume"],close_matches=abs(prices["close"]-float(row["close"]))<0.005,original={k:str(row[k]) for k in [*keys,"volume"]},promotion_allowed=False)
+    return dict(status="review_required",source=probe["source"],factor=str(factor),candidate=result,ohlcv_valid=bool(valid),volume_matches=bool(volume==row["volume"]),close_matches=bool(abs(prices["close"]-float(row["close"]))<0.005),original={k:str(row[k]) for k in [*keys,"volume"]},promotion_allowed=False)
