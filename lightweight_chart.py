@@ -311,7 +311,23 @@ def render_lightweight_chart(chart: pd.DataFrame, symbol: str, timeframe: str = 
     set_four_events, _, _ = signal_set_four_events(
         chart, stochastic, spans=(tenkan, kijun, span_a, span_b),
     )
-    payload = json.dumps({"candles": candles, "volume": volume, "volumeSma10": volume_sma10,
+    # CV03 research peak2 markers, calculated on daily bars only.
+    cv03_markers = []
+    if timeframe == "1D":
+        from research.cv03_peak2_watch import evaluate
+        d = chart[["date", "high", "low", "close"]].copy()
+        d["ema7"] = chart["EMA7"]
+        d["sma30"] = chart["close"].rolling(30).mean()
+        d["macd"] = chart["MACD"]
+        d["ema7_cross_down_sma30"] = (d.ema7 < d.sma30) & (d.ema7.shift() >= d.sma30.shift())
+        # Long divergence is not wired yet: do not fabricate wave-end confirmations.
+        d["rsi_bear_long"] = False
+        previous = False
+        for row in evaluate(d).itertuples(index=False):
+            if row.warning and not previous:
+                cv03_markers.append({"time": row.date.strftime("%Y-%m-%d"), "position": "aboveBar", "color": "#f6c453", "shape": "circle", "text": "CV03 Đỉnh 2 (thử nghiệm)"})
+            previous = row.warning
+    payload = json.dumps({"candles": candles, "cv03Markers": cv03_markers, "volume": volume, "volumeSma10": volume_sma10,
                           "overlays": {k: points(k) for k in ("EMA7", "SMA20", "EMA20", "EMA50", "EMA100")},
                           "rsi": points("RSI14"), "macd": points("MACD"), "mom": points("MOM10"),
                           "signal": points("MACD_SIGNAL"), "hist": points("MACD_HIST"),
@@ -840,6 +856,18 @@ notesButton.onclick=()=>{
     notesButton.classList.toggle('active',on);
 };
 toolbar.appendChild(notesButton);
+// Independent CV03 overlay control; existing trade markers remain untouched.
+const cv03Button=document.createElement('button');
+cv03Button.type='button';
+cv03Button.textContent='CV03';
+cv03Button.setAttribute('aria-pressed','false');
+cv03Button.onclick=()=>{
+    const enabled=cv03Button.getAttribute('aria-pressed')!=='true';
+    cv03Button.setAttribute('aria-pressed',String(enabled));
+    cv03Button.classList.toggle('active',enabled);
+    candle.setMarkers(enabled?data.cv03Markers:[]);
+};
+toolbar.appendChild(cv03Button);
 for(const name of Object.keys(priceOverlays)){
     const button=document.createElement('button');
     button.type='button';
