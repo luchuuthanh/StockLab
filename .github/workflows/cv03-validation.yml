@@ -233,6 +233,10 @@ jobs:
                   assert len(sequential)==len(alerts)*6
                   pd.DataFrame(sequential).to_csv(out/f"{symbol}-sequential-control.csv",index=False)
                   print(symbol,"sequential holdout",[r for r in sequential if r["split"]=="holdout" and r["horizon"]==60],flush=True)
+                  from research.cv03_peak2_watch import evaluate
+                  peak2=evaluate(d)
+                  peak2.to_csv(out/f"{symbol}-peak2-watch.csv",index=False)
+                  print(symbol,"peak2 events",peak2.loc[peak2.event!=""].to_string(index=False) if len(peak2) else "none",flush=True)
                   d.to_csv(out/f"{symbol}.csv",index=False)
                   print(symbol,"indicator pilot", {k:int(d[k].sum()) for k in ["near_sma30_1","near_sma30_2","macd_cross_up_zero","ema7_cross_down_sma30"]},flush=True)
               except Exception as exc:
