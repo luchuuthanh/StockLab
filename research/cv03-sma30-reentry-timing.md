@@ -1,0 +1,2 @@
+# CV03 — Thời điểm hiển thị ghi chú SMA30
+Bổ sung yêu cầu chủ sở hữu, ưu tiên hơn quy tắc ghi chú trước: N là phiên vượt đỉnh 1 trên 1%. Chỉ hiển thị ghi chú canh mua lại quanh SMA30 sau đóng cửa N+4 nếu chưa xác nhận sóng tiếp diễn và EMA7 chưa cắt xuống SMA30. Không hiển thị N đến N+3. Duy trì cờ hai đỉnh. Ngừng ghi chú khi EMA7 cắt xuống SMA30 hoặc xác nhận sóng tiếp diễn. Không phải lệnh mua. Chưa triển khai mã hoặc backtest; không sửa main/web.
