@@ -1,0 +1,2 @@
+# CV03 — Canh mua lại quanh SMA30
+Yêu cầu chủ sở hữu: khi EMA7 chưa cắt xuống SMA30, bổ sung ghi chú “Canh mua lại quanh SMA30”, giữ nguyên cảnh báo hai đỉnh. Không coi ghi chú là lệnh mua. Kiểm định khoảng cách giá với SMA30 ±1% và ±2%, MACD dương, RSI quanh 50 như yếu tố hỗ trợ; không tự áp đặt bộ lọc mới chưa kiểm định. Ngừng ghi chú khi EMA7 cắt xuống SMA30; giữ quy tắc giao cắt giả 1–2 phiên độc lập. Giữ ngưỡng vượt đỉnh 1 +1% và kiểm tra Close N+3/N+4. Chưa triển khai hoặc backtest. Không sửa main/web.
