@@ -9,9 +9,10 @@ permissions:
 jobs:
   scoring:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
+      - run: python3 research/cv03_reentry_display.py
       - run: python3 research/cv03_event_score.py
       - run: python3 research/cv03_warning_state.py
       - run: python3 research/cv03_structure_reference.py
@@ -26,7 +27,7 @@ jobs:
           failed=[]
           from pathlib import Path
           out=Path("cv03-pilot"); out.mkdir(exist_ok=True)
-          for symbol in ("GAS","VCB","BID"):
+          for symbol in ("GAS","VCB","BID","CTG","TCB","MBB","ACB","VPB","HDB","STB","VIB","TPB","SHB","SSI","HCM","VND","VCI","FTS","HPG","HSG","NKG","FPT","CMG","MWG","FRT","PNJ","MSN","VNM","SAB","REE","GEX","PC1","POW","PVD","PVT","PLX","DGC","DPM","DCM","BMP"):
               try:
                   d=fetch_cophieu68_history(symbol,max_pages=200,start_date=start)
                   bad=((d.high<d[["open","close","low"]].max(axis=1)) | (d.low>d[["open","close","high"]].min(axis=1)) | (d.volume<0) | (d[["open","high","low","close"]]<=0).any(axis=1))
