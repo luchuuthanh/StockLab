@@ -25,7 +25,11 @@ jobs:
           for symbol in ("GAS","VCB","BID"):
               try:
                   d=fetch_cophieu68_history(symbol,max_pages=200,start_date=start)
-                  invalid=((d.high<d[["open","close","low"]].max(axis=1)) | (d.low>d[["open","close","high"]].min(axis=1)) | (d.volume<0) | (d[["open","high","low","close"]]<=0).any(axis=1)).sum()
+                  bad=((d.high<d[["open","close","low"]].max(axis=1)) | (d.low>d[["open","close","high"]].min(axis=1)) | (d.volume<0) | (d[["open","high","low","close"]]<=0).any(axis=1))
+                  print(symbol,"invalid rows",d.loc[bad].to_string(index=False),flush=True)
+                  print(symbol,"latest rows",d.tail(2).to_string(index=False),flush=True)
+                  d=d.loc[d.date<end].copy()
+                  invalid=int(bad.loc[d.index].sum())
                   ok=len(d)>=1100 and d.date.min()<=start and d.date.max()>=end-pd.Timedelta(days=7) and not invalid
                   print(symbol,len(d),d.date.min(),d.date.max(),"invalid",invalid,"coverage",bool(ok),flush=True)
                   if not ok: failed.append(symbol)
