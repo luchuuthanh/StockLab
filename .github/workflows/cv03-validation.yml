@@ -52,6 +52,30 @@ jobs:
                       d[f"near_sma30_{pct}"]=(close/d.sma30-1).abs()<=pct/100
                   d["macd_cross_up_zero"]=(d.macd>0)&(d.macd.shift(1)<=0)
                   d["ema7_cross_down_sma30"]=(d.ema7<d.sma30)&(d.ema7.shift(1)>=d.sma30.shift(1))
+                  # Experimental causal pivot confirmation, two bars after peak.
+                  d["rsi_bear_short"]=False
+                  d["rsi_bear_long"]=False
+                  peaks=[]
+                  for t in range(4,len(d)):
+                      p=t-2
+                      if not pd.notna(d.rsi14.iloc[p]): continue
+                      if not (d.high.iloc[p]>d.high.iloc[p-2:p].max() and d.high.iloc[p]>d.high.iloc[p+1:t+1].max()): continue
+                      for q in peaks:
+                          gap=p-q
+                          if 3<=gap<=60 and d.high.iloc[p]>d.high.iloc[q] and d.rsi14.iloc[p]<d.rsi14.iloc[q]:
+                              if gap<10: d.loc[t,"rsi_bear_short"]=True
+                              if gap>10: d.loc[t,"rsi_bear_long"]=True
+                      peaks=[q for q in peaks if p-q<=60]+[p]
+                  d["wave_end_candidate"]=False
+                  d["post_euphoria_warning"]=d.rsi_bear_short
+                  pending=False
+                  for t in range(len(d)):
+                      if d.macd_cross_up_zero.iloc[t]: pending=False
+                      if d.rsi_bear_long.iloc[t]: pending=True
+                      if pending and d.macd.iloc[t]<0:
+                          d.loc[t,"wave_end_candidate"]=True
+                          pending=False
+                  print(symbol,"divergence pilot", {k:int(d[k].sum()) for k in ["rsi_bear_short","rsi_bear_long","wave_end_candidate"]},flush=True)
                   d.to_csv(out/f"{symbol}.csv",index=False)
                   print(symbol,"indicator pilot", {k:int(d[k].sum()) for k in ["near_sma30_1","near_sma30_2","macd_cross_up_zero","ema7_cross_down_sma30"]},flush=True)
               except Exception as exc:
