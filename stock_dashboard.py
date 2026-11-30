@@ -858,6 +858,19 @@ def render_stock_dashboard():
                 volume_metric.metric("Khối lượng", f"{last['volume']:,.0f}")
                 from lightweight_chart import render_lightweight_chart
                 render_lightweight_chart(chart, selected, timeframe=timeframe)
+                if st.checkbox("CV03 — lịch sử cảnh báo D1 (thử nghiệm)", key="cv03_daily_history"):
+                    from cv03_integration import daily_events
+                    try:
+                        events = daily_events(clean_chart)
+                        if events.empty:
+                            st.info("Không có cảnh báo CV03 trong dữ liệu hiện có.")
+                        else:
+                            states = sorted(events["state"].unique().tolist())
+                            chosen = st.multiselect("Trạng thái CV03", states, default=states, key="cv03_history_states")
+                            visible = events[events["state"].isin(chosen)].copy()
+                            st.dataframe(visible.sort_values("date", ascending=False), use_container_width=True, hide_index=True)
+                    except (ValueError, KeyError) as exc:
+                        st.warning(f"CV03: {exc}")
                 st.caption("Mũi tên của Bộ chỉ báo mua bán được tính theo khung nến đang chọn.")
                 st.dataframe(chart.tail(30).sort_values("date", ascending=False), use_container_width=True, hide_index=True)
         except Exception as exc:
