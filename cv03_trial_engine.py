@@ -100,6 +100,10 @@ def evaluate(data,events,horizons=(1,3,5,7,10,20,25,30,60)):
 
 
 def chart_events(chart, symbol):
+    return chart_analysis(chart, symbol, include_watch=False)["events"]
+    
+
+def chart_analysis(chart, symbol, *, include_watch=True):
     """Experimental D1 events; preserve original research rules."""
     import math
     frame=chart.copy()
@@ -131,18 +135,19 @@ def chart_events(chart, symbol):
             result.append(dict(id=f"{symbol}:{day}:confirmed_wave_end",time=day,kind="confirmed_wave_end",detail={"close":float(r.close),"macd":float(r.macd)}))
             pending=False
     prev_note=False
-    prev_peak=None
-    for row in peak_evaluate(f).to_dict("records"):
+    peak_rows = peak_evaluate(f)
+    for row in peak_rows.to_dict("records"):
         day=pd.Timestamp(row["date"]).strftime("%Y-%m-%d")
-        peak=str(row["peak1_date"])
         kinds=[]
-        if peak!=prev_peak: kinds.append("peak2_warning")
+        if row["onset"]: kinds.append("peak2_warning")
         if row["event"]=="continuation_pending": kinds.append("continuation_pending")
         if row["event"]=="continuation": kinds.append("continuation")
         if row["reentry_note"] and not prev_note: kinds.append("reentry_note")
         if prev_note and not row["reentry_note"]: kinds.append("reentry_end")
-        prev_peak=peak
         prev_note=bool(row["reentry_note"])
-        detail={k:(float(v) if math.isfinite(float(v)) else None) if isinstance(v,(int,float,np.number)) else str(v) if v is not None else None for k,v in row.items()}
+        detail={k:(float(v) if math.isfinite(float(v)) else None) if isinstance(v,(int,float,np.number)) else str(v) if v is not None else None for k,v in row.items() if k != "onset"}
         for kind in kinds: result.append(dict(id=f"{symbol}:{day}:{kind}",time=day,kind=kind,detail=detail))
-    return sorted(result,key=lambda x:(x["time"],x["id"]))
+    events = sorted(result, key=lambda event: (event["time"], event["id"]))
+    from cv03_watch45 import confirmed_windows
+    watch = confirmed_windows(f, peak_rows, events) if include_watch else []
+    return {"events": events, "watch": watch}

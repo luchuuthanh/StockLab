@@ -15,7 +15,8 @@ def evaluate(d, pivot=5):
                 trough=p
         if p1 is None or trough is None: continue
         base=d.high.iloc[p1]; threshold=base*1.01
-        if not watch and r.high>=base*.95 and t>trough:
+        onset = not watch and r.high>=base*.95 and t>trough
+        if onset:
             watch=True; crossed=False; confirmed=False
         if not watch: continue
         if r.ema7_cross_down_sma30: crossed=True; note=False
@@ -29,7 +30,7 @@ def evaluate(d, pivot=5):
             confirmed=bool(provisional and r.close>threshold)
             if confirmed: note=False; event="continuation"
             else: note=not crossed and r.ema7>=r.sma30; event="failed_breakout"
-        rows.append(dict(date=r.date,peak1_date=d.date.iloc[p1],peak1=base,threshold=threshold,close=r.close,ema7=r.ema7,sma30=r.sma30,breakout_date=d.date.iloc[n] if n is not None else None,age=age,event=event,warning=not confirmed,reentry_note=note and not confirmed,near_sma30_pct=100*(r.close/r.sma30-1)))
+        rows.append(dict(date=r.date,onset=onset,peak1_date=d.date.iloc[p1],peak1=base,threshold=threshold,close=r.close,ema7=r.ema7,sma30=r.sma30,breakout_date=d.date.iloc[n] if n is not None else None,age=age,event=event,warning=not confirmed,reentry_note=note and not confirmed,near_sma30_pct=100*(r.close/r.sma30-1)))
         if age==4:
             if confirmed:
                 watch=False; p1=None; trough=None; note=False
