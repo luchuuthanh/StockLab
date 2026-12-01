@@ -1,0 +1,29 @@
+name: RRT integration compile
+on:
+  push:
+    branches: [research/rrt-integrate04]
+    paths: ['.github/workflows/rrt-integration-check.yml']
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4bca800092256f5d7e519becb78a79eb86889ffa
+      - name: Compile exact source
+        run: |
+          git rev-parse HEAD
+          python -m py_compile stock_app.py stock_dashboard.py lightweight_chart.py cv03_trial_engine.py cv03_peak2_trial.py
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          s=Path('lightweight_chart.py').read_text()
+          scripts=re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>',s,re.S)
+          scripts=[x for x in scripts if 'const data=__DATA__' in x]
+          assert len(scripts)==1, len(scripts)
+          Path('/tmp/rrt-chart.js').write_text(scripts[0].replace('__DATA__','{}'))
+          PY
+          node --check /tmp/rrt-chart.js
