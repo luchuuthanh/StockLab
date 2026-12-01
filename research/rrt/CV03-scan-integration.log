@@ -1,0 +1,5 @@
+PASS cutoff, duplicate universe, missing session, snapshot readback
+PASS idempotent retry
+PASS all-failed rejection
+PASS original preserved
+Engine mocked; no live feed or scheduler tested
