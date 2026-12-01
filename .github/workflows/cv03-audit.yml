@@ -1,0 +1,83 @@
+name: CV03 data audit
+on:
+  push:
+    branches: [research/rrt-integrate04]
+    paths:
+      - '.github/workflows/cv03-audit.yml'
+      - 'data/raw-manifest.sha256'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: cv03-data-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify artifact metadata and download ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo 'CV03 audit: initial result CHUA DU' > audit-report.txt
+          gh api repos/$GITHUB_REPOSITORY/actions/runs/46362777351/artifacts > /tmp/artifacts.json
+          jq -e '.artifacts[] | select(.id == 15351332900 and .expired == false and .name == "cv03-indicator-pilot")' /tmp/artifacts.json | tee -a audit-report.txt
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15351332900/zip > /tmp/cv03.zip
+          echo '8197fb8d53ec3e7353d7b835935686dd40f3cf835cbdc7c4f55f58995ba9db9a  /tmp/cv03.zip' | sha256sum -c | tee -a audit-report.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: cv03-indicator-pilot
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+          run-id: '46362777351'
+          path: /tmp/cv03-data
+      - name: Audit raw files
+        run: |
+          set -euo pipefail
+          python -u - <<'PY' 2>&1 | tee -a audit-report.txt
+          import pathlib, csv, hashlib, datetime, math
+          root = pathlib.Path('/tmp/cv03-data')
+          files = sorted(root.rglob('*-raw.csv'))
+          manifest = dict((name, digest) for digest, name in (line.split() for line in pathlib.Path('data/raw-manifest.sha256').read_text().splitlines()))
+          errors = []
+          total = 0
+          assert len(files) == len(manifest) == 32, 'Expected 32 raw files and hashes'
+          assert {p.name for p in files} == set(manifest), 'File names differ'
+          for p in files:
+              issues = []
+              if hashlib.sha256(p.read_bytes()).hexdigest() != manifest[p.name]:
+                  issues.append('SHA256 mismatch')
+              with p.open(newline='', encoding='utf-8-sig') as f:
+                  reader = csv.DictReader(f)
+                  if reader.fieldnames != ['symbol','date','open','high','low','close','volume']:
+                      issues.append('Column mismatch')
+                  rows = list(reader)
+              total += len(rows)
+              if len(rows) != 1300: issues.append('Row count mismatch')
+              prev = None
+              for i, row in enumerate(rows, 2):
+                  try:
+                      assert all(v is not None and str(v).strip() for v in row.values())
+                      day = datetime.date.fromisoformat(row['date'][:10])
+                      assert prev is None or day > prev
+                      prev = day
+                      nums = [float(row[k]) for k in ('open','high','low','close','volume')]
+                      assert all(math.isfinite(n) and n > 0 for n in nums)
+                      assert nums[1] >= nums[2]
+                  except Exception:
+                      issues.append(f'Invalid row {i}')
+              print(p.name, 'PASS' if not issues else '; '.join(issues))
+              errors.extend(issues)
+          print('Total rows:', total)
+          print('Result:', 'KHONG DAT' if errors or total != 41600 else 'DAT')
+          assert not errors and total == 41600, 'Raw audit failed'
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: audit-report
+          path: audit-report.txt
+          retention-days: 1
