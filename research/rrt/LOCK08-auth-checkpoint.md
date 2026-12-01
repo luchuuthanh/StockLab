@@ -1,0 +1,2 @@
+# LOCK08 authentication
+Prepared GitHub Actions identity workflow, not triggered. Requires owner to configure RRT_APP_ID repository variable and RRT_APP_PRIVATE_KEY secret via GitHub UI; connector has no secret/variable creation tools. No key in chat or repo. Workflow checks installation scope, does not write products. Ruleset remains off. Before enabling ruleset verify actual app identity, CAS writes and bypass rejection. Standard public runner; no paid services.
