@@ -25,7 +25,7 @@ def summarize(symbol, bars, events):
                 start = day
         active = kind in DAILY and last == latest
         if kind == "reentry_note":
-            active = last > max(grouped.get("reentry_end", [""]), default="")
+            active = last > max(grouped.get("reentry_end", [""]) + grouped.get("continuation", []) + grouped.get("confirmed_wave_end", []), default="")
         if kind == "continuation_pending":
             active = last == latest
         rows.append({"Mã":symbol,"Tín hiệu":kind,"Ngày tín hiệu":last,
