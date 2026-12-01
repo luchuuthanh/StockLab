@@ -1,0 +1,1 @@
+PASS real chart controller: 5 panes collapse, fixed 300px candle domain, 5 trade sets, play/pause/steps/date/zoom, 7 upper toggles, cutoff across trace dates. Plotly input test; browser rendering not exercised.

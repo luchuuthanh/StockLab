@@ -841,12 +841,26 @@ def render_stock_dashboard():
                 st.caption("Ngày dữ liệu CV03 là phiên cuối từng mã; không đồng nghĩa dữ liệu hôm nay.")
                 st.dataframe(cv, hide_index=True, use_container_width=True)
                 if not cv.empty:
-                    target = st.selectbox("Mã mở biểu đồ", sorted(cv["Mã"].unique()), key="cv03_target")
-                    if st.button("Chọn mã trên biểu đồ", key="cv03_open"):
-                        st.session_state["stocklab_chart_symbol_picker"] = [target]
-                        st.session_state["cv03_chart_enabled"] = True
-                        st.session_state["stocklab_chart_timeframe"] = "1D"
-                        st.info("Đã chọn mã. Mở tab Biểu đồ kỹ thuật.")
+                    choices = list(cv[["Mã","Ngày tín hiệu","Tín hiệu"]].drop_duplicates().itertuples(index=False, name=None))
+                    choice = st.selectbox("Mở phiên tín hiệu", choices, format_func=lambda r: " · ".join(r), key="cv03_target_session")
+                    if st.button("Mở biểu đồ CV03 riêng", key="cv03_open"):
+                        st.session_state["cv03_open_session"] = choice[:2]
+                opened = st.session_state.get("cv03_open_session")
+                if opened and st.button("Quay lại bộ lọc", key="cv03_close"):
+                    del st.session_state["cv03_open_session"]
+                    opened = None
+                if opened:
+                    from cv03_chart_view import chart_html
+                    import streamlit.components.v1 as components
+                    target, signal_day = opened
+                    try:
+                        today_cv = vietnam_market_date()
+                        raw, source = fetch_chart_quotes(target, (today_cv-timedelta(days=1095)).isoformat(), today_cv.isoformat())
+                        daily, warning = sanitize_daily_chart_bars(raw)
+                        daily = daily.dropna(subset=["date","open","high","low","close","volume"])
+                        components.html(chart_html(daily, target, signal_day), height=1180, scrolling=True)
+                    except Exception as exc:
+                        st.error(f"Biểu đồ CV03 {target}: {exc}")
                 st.download_button("Tải CSV CV03", cv.to_csv(index=False).encode("utf-8-sig"), "cv03.csv", "text/csv")
     
     available_symbols = sorted({

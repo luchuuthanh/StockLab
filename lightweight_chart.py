@@ -1,8 +1,6 @@
 """Mobile-friendly TradingView Lightweight Charts embed for StockLab."""
 import json
 import pandas as pd
-import streamlit as st
-import streamlit.components.v1 as components
 
 
 def calculate_stochastic_trial(chart: pd.DataFrame) -> pd.DataFrame:
@@ -256,6 +254,8 @@ def early_trade_markers(chart, stochastic, set_four_events):
 
 def render_lightweight_chart(chart: pd.DataFrame, symbol: str, timeframe: str = "1D", *, cv03_events=()) -> None:
     """Render interactive candles with touch navigation, volume and selectable overlays."""
+    import streamlit as st
+    import streamlit.components.v1 as components
     # Standard Ichimoku (9, 26, 52), with 26-period projection.
     ordered = chart.sort_values("date").drop_duplicates("date", keep="last").copy()
     tenkan, kijun, span_a, span_b = ichimoku_spans(ordered)
