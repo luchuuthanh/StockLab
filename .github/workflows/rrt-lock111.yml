@@ -1,0 +1,44 @@
+name: LOCK11.1 synthetic gateway
+on:
+  push:
+    branches: [research/rrt-integrate04]
+    paths: ['.github/workflows/rrt-lock111.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 39e650ddb2292249905af0225f628f7e1957c992
+          persist-credentials: false
+      - run: |
+          PYTHONPATH=research/rrt python - <<'PY'
+          from lock111_reference import Gateway
+          import hashlib,tempfile
+          p=tempfile.mktemp()
+          g=Gateway(p)
+          data=b'fake product'
+          v={'synthetic':hashlib.sha256(data).hexdigest()}
+          t,s=g.acquire('A',10,100)
+          def reject(f):
+           try: f()
+           except ValueError: return
+           raise AssertionError('unexpected acceptance')
+          reject(lambda:g.acquire('B',10,101))
+          reject(lambda:g.publish('B',t,s,'r',data,'synthetic',v,101))
+          reject(lambda:g.publish('A',t,s,'r',data,'wrong',v,101))
+          n=g.publish('A',t,s,'r',data,'synthetic',v,101)
+          g.db.close()
+          g=Gateway(p)
+          reject(lambda:g.publish('A',t,n,'r',data,'synthetic',v,102))
+          reject(lambda:g.publish('A',t,s,'r2',data,'synthetic',v,102))
+          reject(lambda:g.publish('A',t,n,'r2',data,'synthetic',v,110))
+          u,h=g.acquire('B',10,110)
+          assert u==t+1 and h==n
+          reject(lambda:g.publish('A',t,n,'r2',data,'synthetic',v,111))
+          assert g.db.execute('SELECT count(*) FROM ledger').fetchone()[0]==1
+          print('PASS synthetic source owner TTL fencing CAS duplicate restart')
+          PY
