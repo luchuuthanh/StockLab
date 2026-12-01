@@ -1,0 +1,19 @@
+ANCHOR BMP 2022-12-06 archived only
+ANCHOR BMP 2023-12-19 current only
+ANCHOR CTG 2023-12-22 current only
+HCM CURRENT / ARCHIVED long-divergence input, down-cross, MACD at wave termination
+current 2026-07-15 {'rsi_bear_long': True, 'ema7_cross_down_sma30': True, 'macd': -0.011775179589157858}
+archive 2026-07-15 {'rsi_bear_long': False, 'ema7_cross_down_sma30': True, 'macd': -0.0117751795891578}
+Archive rows on 16 July: peak1_date  warning
+2026-06-18     True
+ANCHOR HPG 2023-04-14 archived only
+ANCHOR HPG 2025-03-25 archived only
+ANCHOR HSG 2023-06-01 archived only
+ANCHOR MBB 2023-12-01 archived only
+ANCHOR TCB 2022-12-30 archived only
+ANCHOR TCB 2023-01-04 archived only
+ANCHOR TCB 2023-05-11 archived only
+ANCHOR TPB 2024-02-02 archived only
+ANCHOR TPB 2024-02-06 archived only
+ANCHOR VCB 2025-08-14 archived only
+PASS archived warnings + actual accumulation: 81 windows; 3530 published window-days; 22 fast notes; 70 anchors shared with current peak engine

@@ -839,7 +839,14 @@ def render_stock_dashboard():
                 if use_roc:
                     cv = cv[pd.to_numeric(cv["ROC14 (%)"], errors="coerce").ge(st.number_input("ROC14 tối thiểu", value=4.0, key="cv03_roc_floor"))]
                 st.caption("Ngày dữ liệu CV03 là phiên cuối từng mã; không đồng nghĩa dữ liệu hôm nay.")
-                st.dataframe(cv, hide_index=True, use_container_width=True)
+                def open_cv03_row():
+                    rows = st.session_state["cv03_result_table"]["selection"]["rows"]
+                    if rows:
+                        selected_row = cv.iloc[rows[0]]
+                        st.session_state["cv03_open_session"] = (selected_row["Mã"], selected_row["Ngày tín hiệu"])
+
+                st.dataframe(cv, hide_index=True, use_container_width=True, key="cv03_result_table",
+                             selection_mode="single-row", on_select=open_cv03_row)
                 if not cv.empty:
                     choices = list(cv[["Mã","Ngày tín hiệu","Tín hiệu"]].drop_duplicates().itertuples(index=False, name=None))
                     choice = st.selectbox("Mở phiên tín hiệu", choices, format_func=lambda r: " · ".join(r), key="cv03_target_session")

@@ -60,7 +60,9 @@ function draw(){
         increasing:{line:{color:'#33bea8'}},decreasing:{line:{color:'#eb727d'}}}];
     function series(k,i,axis='y'){
         const histogram=['volume','hist'].includes(k);
-        return {type:histogram?'bar':'scatter',mode:k==='sar'?'markers':'lines',name:seriesNames[k]||k,x,y:bars.map(r=>r[k]),yaxis:axis,
+        const values={name:seriesNames[k]||k,x,y:bars.map(r=>r[k]),yaxis:axis};
+        if(histogram)return {...values,type:'bar',marker:{color:palette[i%4]}};
+        return {...values,type:'scatter',mode:k==='sar'?'markers':'lines',
             marker:{size:3,color:palette[i%4]},line:{width:1.4,color:palette[i%4]}};
     }
     for(const k of new Set(Object.keys(overlays).filter(n=>enabled.has(n)).flatMap(n=>overlays[n])))trace.push(series(k,trace.length));
