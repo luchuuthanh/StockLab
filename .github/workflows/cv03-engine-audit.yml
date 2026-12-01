@@ -1,0 +1,58 @@
+name: CV03 real engine audit
+on:
+  push:
+    branches: [research/rrt-integrate04]
+    paths: ['.github/workflows/cv03-engine-audit.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: cv03-real-engine-audit
+  cancel-in-progress: false
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: cv03-indicator-pilot
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+          run-id: '46362777351'
+          path: /tmp/cv03
+      - name: Execute exact engine
+        run: |
+          set -euo pipefail
+          echo 'Source artifact 15351332900; data audit run 46602350452' > engine-report.txt
+          test "$(git hash-object cv03_trial_engine.py)" = "5ce2f0a081dfb106109c43070ecf7602656e09ab"
+          test "$(git hash-object cv03_peak2_trial.py)" = "8bef70a858aa60c7d4cc39a4a748e5a6c004bfb3"
+          pip install pandas==2.2.3 numpy==1.26.4
+          python -u - <<'PY' 2>&1 | tee -a engine-report.txt
+          import pathlib, hashlib, json, collections
+          import pandas as pd
+          from cv03_trial_engine import chart_events
+          files = sorted(pathlib.Path('/tmp/cv03').rglob('*-raw.csv'))
+          manifest = dict((n,h) for h,n in (s.split() for s in pathlib.Path('data/raw-manifest.sha256').read_text().splitlines()))
+          assert len(files)==32 and {p.name for p in files}==set(manifest)
+          counts = collections.Counter()
+          for p in files:
+              assert hashlib.sha256(p.read_bytes()).hexdigest()==manifest[p.name], p.name
+              bars=pd.read_csv(p)
+              events=chart_events(bars,p.name.removesuffix('-raw.csv'))
+              json.dumps(events,allow_nan=False)
+              counts.update(e['kind'] for e in events)
+              print(p.name, 'PASS', len(bars), len(events))
+          print('Event counts:', dict(counts))
+          print('Engine execution PASS; historical baseline comparison NOT YET VERIFIED')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: engine-report
+          path: engine-report.txt
+          retention-days: 1
