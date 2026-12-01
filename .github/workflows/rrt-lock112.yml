@@ -1,0 +1,19 @@
+name: LOCK112 atomic CAS
+on:
+  push:
+    branches: [research/rrt-lock112]
+    paths: ['.github/workflows/rrt-lock112.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python research/rrt/lock112.py
+        env:
+          GH_TOKEN: ${{ github.token }}
