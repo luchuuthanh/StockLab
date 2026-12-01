@@ -848,7 +848,11 @@ function cv03Describe(x){
 }
 cv03Detail.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;padding:8px;font-size:13px;line-height:1.5';
 let cv03On=false;
-function cv03Markers(rows){return rows.map(x=>({time:x.time,position:'aboveBar',shape:'circle',color:x.kind==='confirmed_wave_end'?'#ef5350':x.kind==='continuation'?'#26a69a':'#eab308',text:cv03Labels[x.kind]}));}
+function cv03Markers(rows){
+    const days=new Map();
+    for(const x of rows){if(!days.has(x.time))days.set(x.time,[]);days.get(x.time).push(x);}
+    return Array.from(days,([time,items])=>({time,position:'aboveBar',shape:'circle',color:items.some(x=>x.kind==='confirmed_wave_end')?'#ef5350':items.some(x=>x.kind==='continuation')?'#26a69a':'#eab308',text:items.length===1?cv03Labels[items[0].kind]:'CV03 ('+items.length+')'}));
+}
 cv03Button.onclick=()=>{cv03On=!cv03On;cv03Button.classList.toggle('active',cv03On);cv03Button.setAttribute('aria-pressed',String(cv03On));candle.setMarkers(cv03On?cv03Markers(cv03Rows.filter(x=>cv03Filter.value==='all'||x.kind===cv03Filter.value)):[]);cv03Detail.hidden=!cv03On;cv03Detail.textContent=cv03Rows.length?'Chạm nến để xem CV03':'Chưa có dữ liệu CV03';};
 price.subscribeClick(p=>{if(!cv03On)return;cv03Detail.textContent=cv03Rows.filter(x=>x.time===p.time&&(cv03Filter.value==='all'||x.kind===cv03Filter.value)).map(x=>cv03Describe(x)).join('\\n')||'Không có tín hiệu CV03';});
 const cv03Filter=document.createElement('select');
