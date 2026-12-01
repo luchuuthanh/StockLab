@@ -1,0 +1,31 @@
+name: LOCK10.4 independent restart
+on:
+  push:
+    branches: [research/rrt-lock10-worker]
+    paths: ['.github/workflows/rrt-queue-independent.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  restart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/luchuuthanh/StockLab/actions/artifacts/15452266725 > meta.json
+          python - <<'PY'
+          import json
+          a=json.load(open("meta.json"))
+          assert a["workflow_run"]["id"]==46574149183 and a["name"]=="ledger-checkpoint"
+          print("PASS previous independent run provenance")
+          PY
+          gh api repos/luchuuthanh/StockLab/actions/artifacts/15452266725/zip > checkpoint.zip
+          unzip -p checkpoint.zip queue.db > queue.db
+          unzip -p checkpoint.zip request.json > request.json
+          python research/rrt/lock104_ledger.py duplicate
+          echo 'PASS independent workflow restart'
