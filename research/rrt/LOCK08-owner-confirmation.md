@@ -1,0 +1,1 @@
+Owner screenshot confirms RRT-LOCK-GATEWAY installed, StockLab only, metadata read and code read/write. Connector visibility and authenticated gateway execution still require independent verification. No ruleset or permission changes.
