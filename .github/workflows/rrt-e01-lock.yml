@@ -1,0 +1,43 @@
+name: RRT E01 and lease tests
+on:
+  push:
+    branches: [research/rrt-integrate04]
+    paths: ['.github/workflows/rrt-e01-lock.yml']
+permissions:
+  contents: read
+jobs:
+  sequence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4bca800092256f5d7e519becb78a79eb86889ffa
+      - run: python -m pip install numpy pandas
+      - name: Actual engine sequence tests
+        run: |
+          python - <<'PY'
+          import pandas as pd
+          from unittest.mock import patch
+          from cv03_trial_engine import chart_events
+          dates=pd.date_range('2024-01-01',periods=6)
+          def test(name,cross,div,negative,expected,recover=None):
+              f=pd.DataFrame(dict(date=dates,close=100.,ema7=101.,sma30=100.,macd=1.,high=101.,low=99.,volume=1000.))
+              if cross is not None: f.loc[cross:,'ema7']=99.
+              if recover is not None: f.loc[recover:,'ema7']=101.
+              if negative is not None: f.loc[negative:,'macd']=-1.
+              events=[] if div is None else [dict(date=dates[div],state='canh_bao_vung_ban',divergence='RSI_long')]
+              with patch('cv03_trial_engine.features',return_value=f.set_index('date')),patch('cv03_trial_engine.alerts',return_value=pd.DataFrame(events)),patch('cv03_peak2_trial.evaluate',return_value=pd.DataFrame()):
+                  out=chart_events(f,'TEST')
+              got=[x['time'] for x in out if x['kind']=='confirmed_wave_end']
+              want=[] if expected is None else [dates[expected].strftime('%Y-%m-%d')]
+              assert got==want,(name,got,want)
+              print('PASS',name)
+          test('cross-div-macd',1,2,3,3)
+          test('div-macd-cross',3,1,2,3)
+          test('macd-cross-div',2,3,1,3)
+          test('missing cross',None,1,2,None)
+          test('missing divergence',1,None,2,None)
+          test('missing MACD',1,2,None,None)
+          test('recovered EMA before confirmation',1,2,4,None,3)
+          PY
