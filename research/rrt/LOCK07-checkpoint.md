@@ -1,0 +1,2 @@
+# LOCK07
+Read-only rulesets list empty; LOCK06 target protected=false. Installation endpoint rejected by connector (400), identity unverified. Backend adapter requires injected authenticated ops; not executed end-to-end. Proposed exact-ref ruleset restrict updates/deletions, separate app bypass only, owner retains settings control. No permission changes. Need owner approval and supported distinct identity before enforcement.
