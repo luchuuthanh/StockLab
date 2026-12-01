@@ -1,0 +1,109 @@
+name: CV03 37 reference comparison
+on:
+  push:
+    branches: [research/rrt-integrate04]
+    paths: ['.github/workflows/cv03-37-compare.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: cv03-indicator-pilot
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+          run-id: '46362777351'
+          path: /tmp/cv03
+      - name: Compare exact engine warning state
+        run: |
+          set -euo pipefail
+          test "$(git hash-object cv03_trial_engine.py)" = "5ce2f0a081dfb106109c43070ecf7602656e09ab"
+          test "$(git hash-object cv03_peak2_trial.py)" = "8bef70a858aa60c7d4cc39a4a748e5a6c004bfb3"
+          pip install pandas==2.2.3 numpy==1.26.4
+          python -u - <<'PY' | tee comparison.log
+          import pandas as pd, pathlib, hashlib
+          import cv03_peak2_trial as peak
+          from cv03_trial_engine import chart_events
+          ref="""ACB,2026-04-01,111
+          ACB,2026-04-08,111
+          ACB,2026-09-21,000
+          BID,2026-09-15,111
+          BID,2026-09-17,111
+          CTG,2025-09-29,111
+          DGC,2025-11-13,111
+          FPT,2025-06-11,111
+          FPT,2025-06-16,111
+          FTS,2026-01-12,111
+          GAS,2026-03-02,011
+          GEX,2026-05-08,111
+          HCM,2026-03-03,111
+          HCM,2026-07-16,111
+          HDB,2026-10-28,111
+          HPG,2025-10-06,111
+          HPG,2025-12-04,111
+          HPG,2026-01-29,111
+          HPG,2026-02-04,001
+          HPG,2026-02-23,011
+          HSG,2026-02-04,111
+          HSG,2026-05-22,111
+          NKG,2025-09-03,111
+          NKG,2026-01-29,111
+          PLX,2025-12-17,111
+          PLX,2026-06-04,111
+          PLX,2026-09-15,111
+          PVT,2026-02-24,111
+          SAB,2026-08-07,111
+          SSI,2025-06-16,111
+          TPB,2026-01-07,111
+          VCB,2025-08-15,000
+          VND,2026-05-22,111
+          VNM,2025-10-01,111
+          VNM,2025-10-06,111
+          VPB,2026-01-12,111
+          VPB,2026-05-26,111"""
+          cases=[s.strip().split(',') for s in ref.splitlines()]
+          assert len(cases)==37 and len({(s,d) for s,d,b in cases})==37
+          original=peak.evaluate
+          captured=[]
+          def capture(*a,**k):
+              out=original(*a,**k); captured.append(out.copy()); return out
+          peak.evaluate=capture
+          cache={}; rows=[]
+          manifest=dict((n,h) for h,n in (s.split() for s in pathlib.Path('data/raw-manifest.sha256').read_text().splitlines()))
+          for s,d,b in cases:
+              if s not in cache:
+                  p=next(pathlib.Path('/tmp/cv03').rglob(s+'-raw.csv'))
+                  assert hashlib.sha256(p.read_bytes()).hexdigest()==manifest[p.name]
+                  bars=pd.read_csv(p); captured.clear()
+                  events=chart_events(bars,s)
+                  assert len(captured)==1
+                  w=captured[0]
+                  days=set(pd.to_datetime(w.loc[w.warning,'date']).dt.strftime('%Y-%m-%d'))
+                  flags={e['time'] for e in events if e['kind']=='peak2_warning'}
+                  cache[s]=(pd.to_datetime(bars.date).dt.strftime('%Y-%m-%d').tolist(),days,flags)
+              dates,days,flags=cache[s]; i=dates.index(d)
+              assert i+20<len(dates)
+              actual=''.join(str(int(bool(days.intersection(dates[i:i+h+1])))) for h in (0,4,20))
+              rows.append(dict(symbol=s,N=d,reference=b,actual=actual,match=actual==b,flag_on_N=d in flags))
+          out=pd.DataFrame(rows); out.to_csv('comparison.csv',index=False)
+          print(out.to_string(index=False))
+          print('matched',int(out.match.sum()),'/37')
+          print('actual totals',[sum(a[j]=='1' for a in out.actual) for j in range(3)])
+          print('Scope: selected-event warning coverage, not market-wide accuracy; 9 baseline rows reconstructed in SL-VERIFY03.')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cv03-37-comparison
+          path: |
+            comparison.csv
+            comparison.log
+          retention-days: 1
