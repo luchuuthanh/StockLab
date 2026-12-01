@@ -819,7 +819,17 @@ def render_stock_dashboard():
                 mode = st.radio("Loại tín hiệu", ["Mới", "Đang hiệu lực", "Lịch sử"], horizontal=True, key="cv03_mode")
                 if mode != "Lịch sử":
                     cv = cv[cv[mode]]
-                cv = cv.merge(result[["Mã","MOM10 (FireAnt)","ROC14 (%)","KLGD TB20","Ngày dữ liệu"]].drop_duplicates("Mã"), on="Mã", how="left", suffixes=("", " quét"))
+                # Match indicator values to the same D1 session; never use a newer scan.
+                metrics = result[["Mã","MOM10 (FireAnt)","ROC14 (%)","KLGD TB20","Ngày dữ liệu"]].copy()
+                metrics["Ngày dữ liệu"] = pd.to_datetime(metrics["Ngày dữ liệu"], errors="coerce").dt.strftime("%Y-%m-%d")
+                metrics = metrics.dropna(subset=["Ngày dữ liệu"]).drop_duplicates(["Mã","Ngày dữ liệu"], keep=False)
+                cv = cv.merge(metrics, on=["Mã","Ngày dữ liệu"], how="left", validate="many_to_one")
+                missing_metrics = cv["KLGD TB20"].isna()
+                if missing_metrics.any():
+                    st.warning(f"{cv.loc[missing_metrics, 'Mã'].nunique()} mã thiếu chỉ báo cùng phiên; không dùng dữ liệu phiên khác.")
+                kinds = st.multiselect("Trạng thái CV03", sorted(cv["Tín hiệu"].unique()), key="cv03_kinds")
+                if kinds:
+                    cv = cv[cv["Tín hiệu"].isin(kinds)]
                 use_mom = st.checkbox("Kết hợp MOM10", key="cv03_mom")
                 use_roc = st.checkbox("Kết hợp ROC14", key="cv03_roc")
                 min_volume = st.number_input("KLGD TB20 tối thiểu", min_value=0, value=50000, step=10000, key="cv03_volume")
