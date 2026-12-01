@@ -1,0 +1,5 @@
+# PA-RRT-01 — 2026-12-01
+Ghi nhận phục vụ đánh giá KPI và xếp loại, chưa quyết định điểm hay kỷ luật.
+RRT hiểu sai bộ dây CV03 riêng, bổ sung nhiều lần; chủ sở hữu làm rõ EMA7 giao cắt SMA30 và MACD trên 0. AI-QA phát hiện thiếu cập nhật nhưng chưa phản biện sớm hạng mục sai. AI-GM và AI-PA cần đánh giá khả năng xử lý đình trệ, giám sát và số lần chủ sở hữu phải can thiệp; chưa quy kết lỗi cụ thể nếu thiếu bằng chứng.
+Bằng chứng: c816b1ed715a9aeaa2fca9febcf97fd56c6feb5c, ee60809e6db4a78020afdd6ec31d8a06b6af3181, 046bafc624ef86834b6297576916a229e10e6a25, db2cf6776218656f88c5d707742b2854789bb2b4. Báo cáo hội thoại nói V2 đã đạt QA, nhưng lượt ghi nhận này chưa kiểm tra độc lập ZIP hoặc SHA256; không coi báo cáo là bằng chứng kiểm thử. Chưa nghiệm thu phần mềm CV03.
+Tiêu chí đánh giá sau: đúng yêu cầu lần đầu, thời gian thực thi, số lần làm lại, số lần chủ sở hữu can thiệp, bằng chứng thực tế, chất lượng phản biện, bảo toàn dữ liệu và sản phẩm. Không sửa main, không phí, không deploy. Đưa vào tổng kết PA khi hệ thống đọc hồ sơ này; chưa xác nhận tự động đã tiếp nhận.
