@@ -1,0 +1,22 @@
+name: LOCK10 policy dry run
+on:
+  push:
+    branches: [research/rrt-gateway-trusted]
+    paths: ['.github/workflows/rrt-lock10-dry.yml']
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python research/rrt/lock10_policy.py
+      - name: Synthetic credential only
+        env:
+          TEST_VALUE: dummy-lock10-not-a-secret
+        run: |
+          test "$TEST_VALUE" = dummy-lock10-not-a-secret
+          echo 'PASS synthetic value; no real credential requested'
