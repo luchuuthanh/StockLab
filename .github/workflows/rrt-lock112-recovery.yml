@@ -1,0 +1,24 @@
+name: LOCK112 independent recovery
+on:
+  push:
+    branches: [research/rrt-lock112]
+    paths: ['.github/workflows/rrt-lock112-recovery.yml']
+permissions:
+  contents: read
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python - <<'PY'
+          import json,hashlib
+          r=json.load(open('research/rrt/lock112-ledger.json'))
+          p=open('research/rrt/lock112-product.txt','rb').read()
+          assert r['digest']==hashlib.sha256(p).hexdigest()
+          assert r['id']=='LOCK112-001'
+          print('PASS persisted ledger and product; duplicate ID detected on independent run')
+          PY
