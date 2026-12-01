@@ -1,0 +1,2 @@
+# LOCK08
+Owner approved isolated app and ruleset. Connector lists one installation 178182527 with repository_selection=all, no app identity fields. No create-app or ruleset mutation tool exposed. Pilot branch research/rrt-lock07-pilot initialized. Proposed private app Contents read/write, Metadata read, no administration, no webhook; install StockLab only. Exact branch ruleset only after identity verification. No secrets in repository/chat. No permission changes. End-to-end enforcement pending owner UI and secure gateway runtime.
