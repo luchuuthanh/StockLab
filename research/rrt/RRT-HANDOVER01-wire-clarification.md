@@ -1,0 +1,2 @@
+# Owner clarification — CV03 signal wires
+Owner clarified: “À thực chất là dùng ema7 giao cắt sma30 \nMacd trên 0”. The previously unresolved separate CV03 wire specification was a mistaken handover category; use existing EMA7/SMA30 crossover and MACD > 0, not a newly invented wire set. Preserve all existing CV03 conditions, timing, chart colors, stochastic buy/sell sets and legacy formulas. This clarification supersedes the missing separate wire item in earlier handover notes. No code changes, no deployment. ZIP refresh and QA remain pending.
