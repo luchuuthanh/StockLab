@@ -1,0 +1,49 @@
+name: LOCK10.3 queue dry test
+on:
+  push:
+    branches: [research/rrt-lock10-worker]
+    paths: ['.github/workflows/rrt-queue-test.yml']
+permissions:
+  contents: read
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir queue
+          python - <<'PY'
+          import json,hashlib
+          payload="dummy"
+          request=dict(id="test-001",target="research/rrt-lock07-pilot",payload=payload,sha256=hashlib.sha256(payload.encode()).hexdigest())
+          open("queue/request.json","w").write(json.dumps(request))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-queue
+          path: queue/request.json
+          retention-days: 1
+  gateway-dry:
+    needs: worker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: synthetic-queue
+      - run: |
+          python - <<'PY'
+          import json,hashlib
+          seen=set()
+          def accept(r):
+              if set(r)!= {"id","target","payload","sha256"}: return False
+              if r["target"]!="research/rrt-lock07-pilot" or r["id"] in seen: return False
+              if r["sha256"]!=hashlib.sha256(r["payload"].encode()).hexdigest(): return False
+              seen.add(r["id"])
+              return True
+          r=json.load(open("request.json"))
+          assert not accept(dict(r,target="main"))
+          assert not accept(dict(r,payload="tampered"))
+          assert accept(r)
+          assert not accept(r)
+          print("PASS artifact queue transfer, target allowlist, digest, duplicate rejection")
+          print("DRY RUN only; no gateway credential or repository write")
+          PY
