@@ -1,0 +1,34 @@
+name: LOCK10.2 worker identity
+on:
+  push:
+    branches: [research/rrt-lock10-worker]
+    paths: ['.github/workflows/rrt-worker-test.yml']
+permissions: {}
+jobs:
+  readonly:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/luchuuthanh/StockLab/branches/research/rrt-lock10-worker --jq .commit.sha
+          if gh api -X PUT repos/luchuuthanh/StockLab/contents/research/rrt/worker-denied.txt -f message='LOCK10 synthetic denied test' -f content=ZHVtbXk= -f branch=research/rrt-lock10-worker > /tmp/result 2>&1; then
+            echo 'FAIL unexpected write'; exit 1
+          fi
+          grep -E 'HTTP 403' /tmp/result
+          echo 'PASS read-only token denied write'
+  writer:
+    needs: readonly
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh api -X PUT repos/luchuuthanh/StockLab/contents/research/rrt/worker-dummy.txt -f message='LOCK10 synthetic worker write' -f content=ZHVtbXk= -f branch=research/rrt-lock10-worker --jq .commit.sha)
+          gh api repos/luchuuthanh/StockLab/commits/$sha --jq '{sha:.sha,author:.author.login,committer:.committer.login}'
+          test "$(gh api repos/luchuuthanh/StockLab/commits/$sha --jq .author.login)" = 'github-actions[bot]'
+          echo 'PASS worker bot identity'
