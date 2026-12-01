@@ -1,0 +1,51 @@
+name: LOCK10.4 durable queue
+on:
+  push:
+    branches: [research/rrt-lock10-worker]
+    paths: ['.github/workflows/rrt-queue-durable.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  first:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/luchuuthanh/StockLab/actions/runs/46574033047 > source.json
+          gh api repos/luchuuthanh/StockLab/actions/artifacts/15451926724 > artifact.json
+          python - <<'PY'
+          import json
+          r=json.load(open("source.json")); a=json.load(open("artifact.json"))
+          assert r["head_branch"]=="research/rrt-lock10-worker"
+          assert r["head_sha"]=="8f3a70d274b850ef2050491443d087316105b79f"
+          assert r["conclusion"]=="success"
+          assert r["path"]==".github/workflows/rrt-queue-test.yml"
+          assert a["workflow_run"]["id"]==r["id"] and a["name"]=="synthetic-queue"
+          print("PASS GitHub source metadata")
+          PY
+          gh api repos/luchuuthanh/StockLab/actions/artifacts/15451926724/zip > request.zip
+          unzip -p request.zip request.json > request.json
+          python research/rrt/lock104_ledger.py accepted
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ledger-checkpoint
+          path: |
+            queue.db
+            request.json
+          retention-days: 1
+  restart:
+    needs: first
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ledger-checkpoint
+      - run: python research/rrt/lock104_ledger.py duplicate
