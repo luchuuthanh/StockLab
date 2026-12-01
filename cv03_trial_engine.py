@@ -117,14 +117,17 @@ def chart_events(chart, symbol):
     f["ema7_cross_down_sma30"]=(f.ema7<f.sma30)&(f.ema7.shift()>=f.sma30.shift())
     f["rsi_bear_long"]=False
     pending=False
+    crossed=False
     by_day={}
     for row in result:
         by_day.setdefault(row["time"],[]).append(row)
     for i,r in f.iterrows():
         day=r.date.strftime("%Y-%m-%d")
         if any("RSI_long" in str(x["detail"].get("divergence","")) for x in by_day.get(day,[])): pending=True
+        if r.ema7_cross_down_sma30: crossed=True
+        if r.ema7>=r.sma30: crossed=False
         f.loc[i,"rsi_bear_long"]=pending
-        if pending and r.macd<0:
+        if pending and crossed and r.macd<0:
             result.append(dict(id=f"{symbol}:{day}:confirmed_wave_end",time=day,kind="confirmed_wave_end",detail={"close":float(r.close),"macd":float(r.macd)}))
             pending=False
     prev_note=False
@@ -134,6 +137,7 @@ def chart_events(chart, symbol):
         peak=str(row["peak1_date"])
         kinds=[]
         if peak!=prev_peak: kinds.append("peak2_warning")
+        if row["event"]=="continuation_pending": kinds.append("continuation_pending")
         if row["event"]=="continuation": kinds.append("continuation")
         if row["reentry_note"] and not prev_note: kinds.append("reentry_note")
         if prev_note and not row["reentry_note"]: kinds.append("reentry_end")
