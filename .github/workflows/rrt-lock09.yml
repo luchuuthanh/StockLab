@@ -1,0 +1,24 @@
+name: LOCK09 live gateway CAS
+on:
+  push:
+    branches: [research/rrt-integrate04]
+    paths: ['.github/workflows/rrt-lock09.yml']
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a47709c5faa9e534dfe8ed1efb1767519c157e8d
+      - uses: actions/create-github-app-token@v2
+        id: gateway
+        with:
+          app-id: ${{ vars.RRT_APP_ID }}
+          private-key: ${{ secrets.RRT_APP_PRIVATE_KEY }}
+          permission-contents: write
+      - run: python research/rrt/lock09_live.py
+        env:
+          GH_TOKEN: ${{ steps.gateway.outputs.token }}
