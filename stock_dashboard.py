@@ -848,14 +848,6 @@ def render_stock_dashboard():
             if chart.empty:
                 st.warning("Chưa có dữ liệu OHLC hợp lệ cho mã này.")
             else:
-                last = chart.iloc[-1]
-                bar_unit = "phiên" if timeframe == "1D" else "nến"
-                first_date = chart["date"].min()
-                st.caption(f"Dữ liệu thực tế: {first_date:%d/%m/%Y} đến {last['date']:%d/%m/%Y} · {len(chart):,} {bar_unit}.")
-                price_metric, volume_metric = st.columns(2)
-                close_label = "Điểm đóng cửa" if selected in COMPARE_INDICES else "Giá đóng cửa"
-                price_metric.metric(close_label, f"{last['close']:,.2f}")
-                volume_metric.metric("Khối lượng", f"{last['volume']:,.0f}")
                 from lightweight_chart import render_lightweight_chart
                 cv03_events = []
                 if timeframe == "1D" and st.checkbox("CV03 thử nghiệm (D1)", key="cv03_chart_enabled"):
@@ -871,6 +863,14 @@ def render_stock_dashboard():
                         st.caption(f"Replay đến {replay_day} · {len(cv03_events)} tín hiệu trong khoảng hiển thị. Không dùng phiên tương lai.")
                     except Exception as exc:
                         st.warning(f"CV03 chưa tính được: {exc}")
+                last = chart.iloc[-1]
+                bar_unit = "phiên" if timeframe == "1D" else "nến"
+                first_date = chart["date"].min()
+                st.caption(f"Dữ liệu thực tế: {first_date:%d/%m/%Y} đến {last['date']:%d/%m/%Y} · {len(chart):,} {bar_unit}.")
+                price_metric, volume_metric = st.columns(2)
+                close_label = "Điểm đóng cửa" if selected in COMPARE_INDICES else "Giá đóng cửa"
+                price_metric.metric(close_label, f"{last['close']:,.2f}")
+                volume_metric.metric("Khối lượng", f"{last['volume']:,.0f}")
                 render_lightweight_chart(chart, selected, timeframe=timeframe, cv03_events=cv03_events)
                 st.caption("Mũi tên của Bộ chỉ báo mua bán được tính theo khung nến đang chọn.")
                 st.dataframe(chart.tail(30).sort_values("date", ascending=False), use_container_width=True, hide_index=True)
