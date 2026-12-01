@@ -112,4 +112,33 @@ def chart_events(chart, symbol):
         day=pd.Timestamp(row["date"]).strftime("%Y-%m-%d")
         detail={k:(float(v) if math.isfinite(float(v)) else None) if isinstance(v,(int,float,np.number)) else str(v) if v is not None else None for k,v in row.items() if k not in ("date","state")}
         result.append(dict(id=f"{symbol}:{day}:{kind}",time=day,kind=kind,detail=detail))
-    return result
+    from cv03_peak2_trial import evaluate as peak_evaluate
+    f=features(frame).reset_index()
+    f["ema7_cross_down_sma30"]=(f.ema7<f.sma30)&(f.ema7.shift()>=f.sma30.shift())
+    f["rsi_bear_long"]=False
+    pending=False
+    by_day={}
+    for row in result:
+        by_day.setdefault(row["time"],[]).append(row)
+    for i,r in f.iterrows():
+        day=r.date.strftime("%Y-%m-%d")
+        if any("RSI_long" in str(x["detail"].get("divergence","")) for x in by_day.get(day,[])): pending=True
+        f.loc[i,"rsi_bear_long"]=pending
+        if pending and r.macd<0:
+            result.append(dict(id=f"{symbol}:{day}:confirmed_wave_end",time=day,kind="confirmed_wave_end",detail={"close":float(r.close),"macd":float(r.macd)}))
+            pending=False
+    prev_note=False
+    prev_peak=None
+    for row in peak_evaluate(f).to_dict("records"):
+        day=pd.Timestamp(row["date"]).strftime("%Y-%m-%d")
+        peak=str(row["peak1_date"])
+        kinds=[]
+        if peak!=prev_peak: kinds.append("peak2_warning")
+        if row["event"]=="continuation": kinds.append("continuation")
+        if row["reentry_note"] and not prev_note: kinds.append("reentry_note")
+        if prev_note and not row["reentry_note"]: kinds.append("reentry_end")
+        prev_peak=peak
+        prev_note=bool(row["reentry_note"])
+        detail={k:(float(v) if math.isfinite(float(v)) else None) if isinstance(v,(int,float,np.number)) else str(v) if v is not None else None for k,v in row.items()}
+        for kind in kinds: result.append(dict(id=f"{symbol}:{day}:{kind}",time=day,kind=kind,detail=detail))
+    return sorted(result,key=lambda x:(x["time"],x["id"]))
