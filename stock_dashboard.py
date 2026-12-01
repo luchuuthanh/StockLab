@@ -859,7 +859,18 @@ def render_stock_dashboard():
                         cutoff = pd.Timestamp(replay_day)
                         cv03_history = cv03_history[pd.to_datetime(cv03_history["date"]) <= cutoff]
                         chart = chart[pd.to_datetime(chart["date"]) <= cutoff].copy()
-                        cv03_events = [e for e in chart_events(cv03_history, selected) if e["time"] >= replay_dates[0]]
+                        all_cv03_events = chart_events(cv03_history, selected)
+                        prior_band = None
+                        for event in all_cv03_events:
+                            if event["time"] >= replay_dates[0]:
+                                break
+                            if event["kind"] == "reentry_note":
+                                prior_band = event
+                            elif event["kind"] == "reentry_end":
+                                prior_band = None
+                        cv03_events = [e for e in all_cv03_events if e["time"] >= replay_dates[0]]
+                        if prior_band is not None:
+                            cv03_events.insert(0, {**prior_band, "id": prior_band["id"] + ":carry", "time": replay_dates[0], "detail": {**prior_band["detail"], "original_start": prior_band["time"], "carried": True}})
                         st.caption(f"Replay đến {replay_day} · {len(cv03_events)} tín hiệu trong khoảng hiển thị. Không dùng phiên tương lai.")
                     except Exception as exc:
                         st.warning(f"CV03 chưa tính được: {exc}")
