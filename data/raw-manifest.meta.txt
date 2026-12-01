@@ -1,0 +1,8 @@
+artifact_id=15351332900
+run_id=46362777351
+source_branch=research/cv03-wave-alerts
+source_commit=10be3e0543d975d66c04d95c304ab1035c83768c
+zip_sha256=8197fb8d53ec3e7353d7b835935686dd40f3cf835cbdc7c4f55f58995ba9db9a
+file_count=32
+row_count=41600
+expires_at=2026-12-03T06:02:28Z
