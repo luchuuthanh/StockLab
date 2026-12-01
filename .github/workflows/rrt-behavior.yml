@@ -1,0 +1,59 @@
+name: RRT behavior tests
+on:
+  push:
+    branches: [research/rrt-integrate04]
+    paths: ['.github/workflows/rrt-behavior.yml']
+permissions:
+  contents: read
+concurrency:
+  group: rrt-cv03-validation
+  cancel-in-progress: false
+jobs:
+  behavior:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4bca800092256f5d7e519becb78a79eb86889ffa
+      - run: python -m pip install numpy pandas
+      - name: Python integrated smoke and causal prefix
+        run: |
+          python - <<'PY'
+          import numpy as np,pandas as pd,json
+          from cv03_trial_engine import chart_events
+          t=np.arange(240)
+          c=100+10*np.sin(t/9)+t*.03
+          f=pd.DataFrame(dict(date=pd.date_range('2024-01-01',periods=len(t)),open=c,high=c+1,low=c-1,close=c,volume=100000+t))
+          full=chart_events(f,'TEST')
+          json.dumps(full,allow_nan=False)
+          assert len({x['id'] for x in full})==len(full)
+          for n in (80,120,180):
+              cutoff=f.date.iloc[n-1].strftime('%Y-%m-%d')
+              assert chart_events(f.iloc[:n],'TEST')==[x for x in full if x['time']<=cutoff],n
+          print('PASS integrated smoke, strict JSON, unique IDs, 3 causal prefixes',len(full))
+          PY
+      - name: Node behavior of exact CV03 block
+        if: always()
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          s=Path('lightweight_chart.py').read_text()
+          a=s.index('const cv03Button=')
+          b=s.index('price.timeScale().subscribeVisibleLogicalRangeChange(drawCV03Bands);',a)+len('price.timeScale().subscribeVisibleLogicalRangeChange(drawCV03Bands);')
+          Path('/tmp/cv03-block.js').write_text(s[a:b])
+          PY
+          node - <<'JS'
+          const vm=require('vm'),fs=require('fs'),assert=require('assert');
+          function el(){return {style:{},children:[],value:'all',classList:{toggle(){}},setAttribute(){},appendChild(x){this.children.push(x)},after(){},replaceChildren(){this.children=[]}}}
+          const host=el(),toolbar=el();let marks=[],click;
+          const scale={timeToCoordinate:d=>d==='2024-01-01'?10:30,subscribeVisibleLogicalRangeChange(){}};
+          const ctx={document:{createElement:el,getElementById:()=>host},toolbar,candle:{setMarkers:m=>marks=m},price:{subscribeClick:f=>click=f,timeScale:()=>scale},data:{candles:[{time:'2024-01-01'},{time:'2024-01-02'}],cv03:[{id:'1',time:'2024-01-01',kind:'reentry_note'},{id:'2',time:'2024-01-02',kind:'reentry_end'},{id:'3',time:'2024-01-01',kind:'continuation_pending'}]}};
+          vm.createContext(ctx);vm.runInContext(fs.readFileSync('/tmp/cv03-block.js','utf8'),ctx);
+          const run=s=>vm.runInContext(s,ctx);
+          run('cv03Button.onclick()');assert.equal(marks.length,3);assert.equal(run('cv03Band.children.length'),1);
+          run("cv03Filter.value='continuation_pending';cv03Filter.onchange()");assert.equal(marks.length,1);
+          click({time:'2024-01-01'});assert(run('cv03Detail.textContent').includes('N+3'));assert(!run('cv03Detail.textContent').includes('SMA30'));
+          run('cv03Button.onclick();cv03Button.onclick()');assert.equal(marks.length,1);
+          console.log('PASS E02 E03 E04 mock DOM');
+          JS
