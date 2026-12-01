@@ -17,6 +17,7 @@ jobs:
           PYTHONPATH=research/rrt python - <<'PY'
           from lease_reference import Lease
           from concurrent.futures import ProcessPoolExecutor
+          import multiprocessing as mp
           import tempfile,time,os
           def acquire(args):
               path,owner=args
@@ -24,7 +25,7 @@ jobs:
           with tempfile.TemporaryDirectory() as d:
               p=os.path.join(d,'lock.db')
               l=Lease(p)
-              with ProcessPoolExecutor(2) as ex:
+              with ProcessPoolExecutor(2,mp_context=mp.get_context('fork')) as ex:
                   results=list(ex.map(acquire,[(p,'A'),(p,'B')]))
               winners=[(o,t) for o,t in results if t is not None]
               assert len(winners)==1,results
