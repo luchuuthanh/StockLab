@@ -1,0 +1,56 @@
+name: CV03 engine test
+on:
+  push:
+    branches: [research/rrt-integrate04]
+    paths:
+      - '.github/workflows/cv03-engine-test.yml'
+      - 'cv03_trial_engine.py'
+      - 'cv03_peak2_trial.py'
+permissions:
+  contents: read
+concurrency:
+  group: cv03-engine-test-trial
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify and test
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            git hash-object cv03_trial_engine.py
+            git hash-object cv03_peak2_trial.py
+            test "$(git hash-object cv03_trial_engine.py)" = "5ce2f0a081dfb106109c43070ecf7602656e09ab"
+            test "$(git hash-object cv03_peak2_trial.py)" = "8bef70a858aa60c7d4cc39a4a748e5a6c004bfb3"
+            python -m pip install pandas==2.2.3 numpy==1.26.4
+            python -u - <<'PY'
+          from pathlib import Path
+          import pandas as pd
+          import json
+          from cv03_trial_engine import chart_events
+          files = sorted(Path('.').rglob('*-raw.csv'))
+          assert len(files) == 32, f'Expected 32 original raw CSV files in branch; found {len(files)}'
+          for p in files:
+              bars = pd.read_csv(p)
+              bars.columns = bars.columns.str.lower().str.strip()
+              assert len(bars) == 1300, p
+              events = chart_events(bars, p.name.removesuffix('-raw.csv'))
+              json.dumps(events, allow_nan=False)
+              print(f'PASS {p.name}: {len(bars)} rows, {len(events)} events')
+          PY
+          } 2>&1 | tee CV03-engine-real.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CV03-engine-real-log
+          path: CV03-engine-real.log
+          retention-days: 1
