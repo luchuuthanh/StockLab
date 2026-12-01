@@ -1,0 +1,2 @@
+# LOCK08 installation verification
+Owner reports RRT-LOCK-GATEWAY installed for StockLab. Connector list_installations returned only existing installation 178182527, repository_selection=all, no separate app identity. New installation not independently verified; connector visibility is limited. No ruleset mutation tool available. Do not apply bypass to existing identity. Await owner screenshot of app installation and secure runtime authentication; never request private key in chat. No main or permission changes.
