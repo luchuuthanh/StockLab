@@ -1,10 +1,10 @@
-name: LOCK113 fresh SHA and provenance
+name: LOCK113 integrated transaction
 on:
   push:
     branches: [research/rrt-lock112]
     paths: ['.github/workflows/rrt-lock113.yml']
 permissions:
-  contents: read
+  contents: write
   actions: read
 jobs:
   test:
@@ -14,24 +14,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - env:
+      - run: python research/rrt/lock113.py
+        env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api repos/luchuuthanh/StockLab/actions/artifacts/15451926724 > meta.json
-          gh api repos/luchuuthanh/StockLab/actions/artifacts/15451926724/zip > request.zip
-          python - <<'PY'
-          import json,zipfile,hashlib
-          a=json.load(open('meta.json'))
-          assert a['workflow_run']['id']==46574033047
-          with zipfile.ZipFile('request.zip') as z:
-           r=json.loads(z.read('request.json'))
-          assert r['target']=='research/rrt-lock07-pilot'
-          assert hashlib.sha256(r['payload'].encode()).hexdigest()==r['sha256']
-          print('PASS actual artifact payload digest and source run')
-          l=json.load(open('research/rrt/lock112-ledger.json'))
-          def eligible(request,head):
-           return request!=l['id'] and bool(head)
-          import os
-          assert not eligible('LOCK112-001',os.environ['GITHUB_SHA'])
-          print('PASS duplicate policy with fresh SHA (read-only)')
-          PY
