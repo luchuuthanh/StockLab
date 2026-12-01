@@ -1,0 +1,48 @@
+name: LOCK05 gateway tests
+on:
+  push:
+    branches: [research/rrt-integrate04]
+    paths: ['.github/workflows/rrt-lock05.yml']
+permissions:
+  contents: read
+jobs:
+  gateway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f8fbb7cdde386be1b1a46178c9ccf5cd4f92c726
+      - run: |
+          PYTHONPATH=research/rrt python - <<'PY'
+          from lock05_gateway import Gateway,State
+          from threading import Lock,Barrier
+          from concurrent.futures import ThreadPoolExecutor
+          class Backend:
+              def __init__(self):
+                  self.s=State('0','',0,0); self.lock=Lock(); self.product=None
+              def read(self):
+                  with self.lock: return self.s
+              def cas(self,sha,owner,expiry,token,product):
+                  with self.lock:
+                      if self.s.sha!=sha: return None
+                      self.s=State(str(int(sha)+1),owner,expiry,token)
+                      if product is not None: self.product=product
+                      return self.s
+          b=Backend(); now=[1000]; g=Gateway(b,lambda:now[0]); barrier=Barrier(2)
+          def race(o):
+              barrier.wait(); return g.acquire(o,600)
+          with ThreadPoolExecutor(2) as ex: results=list(ex.map(race,['A','B']))
+          assert sum(x is not None for x in results)==1
+          s=b.read(); assert g.acquire('C',600) is None
+          assert g.write('intruder',s.token,s.sha,'bad') is None
+          assert g.write(s.owner,s.token,'wrong','bad') is None
+          w=g.write(s.owner,s.token,s.sha,'valid'); assert w
+          now[0]=1601
+          assert g.write(w.owner,w.token,w.sha,'expired') is None
+          c=g.acquire('C',600); assert c.token==w.token+1
+          assert g.write(w.owner,w.token,c.sha,'stale') is None
+          assert g.write('C',c.token,c.sha,'recovered')
+          assert b.product=='recovered'
+          print('PASS contention active TTL owner SHA expiry takeover stale token recovery')
+          PY
