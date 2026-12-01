@@ -706,7 +706,7 @@ def render_stock_dashboard():
         ["🔎 Bộ lọc cổ phiếu", "📊 Biểu đồ kỹ thuật", "🕯️ So sánh 2 CP", "📋 Toàn bộ thị trường", "Nhật ký dữ liệu"]
     )
     with tab_scan:
-        mom_tab, roc_tab, signals_tab = st.tabs(["MOM10 ≥ ngưỡng", "ROC14 ≥ ngưỡng", "Tín hiệu mua bán"])
+        mom_tab, roc_tab, signals_tab, cv03_tab = st.tabs(["MOM10 ≥ ngưỡng", "ROC14 ≥ ngưỡng", "Tín hiệu mua bán", "CV03"])
         with roc_tab:
             st.subheader("Danh sách ROC14 độc lập · phần trăm thay đổi 14 phiên")
             st.caption("Không yêu cầu MOM10 đạt ngưỡng. Vẫn áp dụng khối lượng tối thiểu và EMA100 nếu bật.")
@@ -773,6 +773,46 @@ def render_stock_dashboard():
             else:
                 st.info("Hai bảng sẽ có dữ liệu sau lượt quét D1 đầu tiên của Bộ tín hiệu mua bán 4.")
 
+    with cv03_tab:
+        from cv03_trial_filter import summarize
+        from cv03_trial_engine import chart_events
+        universe = sorted({str(x).strip().upper() for x in result["Mã"].dropna() if str(x).strip()})
+        st.caption("CV03 thử nghiệm D1 · quét theo lô, không giới hạn 32 mã.")
+        if st.button("Bắt đầu quét CV03", key="cv03_start"):
+            st.session_state["cv03_scan"] = {"remaining": universe.copy(), "rows": [], "errors": {}, "total": len(universe)}
+        scan = st.session_state.get("cv03_scan")
+        if scan is not None:
+            if st.button("Quét 10 mã tiếp theo", key="cv03_next", disabled=not scan["remaining"]):
+                today_cv = vietnam_market_date()
+                for symbol in scan["remaining"][:10]:
+                    try:
+                        raw, source = fetch_chart_quotes(symbol, (today_cv-timedelta(days=1095)).isoformat(), today_cv.isoformat())
+                        clean, warning = sanitize_daily_chart_bars(raw)
+                        clean = clean.dropna(subset=["date","open","high","low","close","volume"]).sort_values("date")
+                        scan["rows"].extend(summarize(symbol, clean, chart_events(clean, symbol)))
+                    except Exception as exc:
+                        scan["errors"][symbol] = str(exc)
+                    scan["remaining"].remove(symbol)
+            st.caption(f"Đã xử lý {scan['total']-len(scan['remaining'])}/{scan['total']} mã; lỗi {len(scan['errors'])}")
+            if scan["errors"]:
+                st.write(scan["errors"])
+            if scan["rows"]:
+                cv = pd.DataFrame(scan["rows"])
+                mode = st.radio("Loại tín hiệu", ["Mới", "Đang hiệu lực", "Lịch sử"], horizontal=True, key="cv03_mode")
+                if mode != "Lịch sử":
+                    cv = cv[cv[mode]]
+                cv = cv.merge(result[["Mã","MOM10 (FireAnt)","ROC14 (%)","KLGD TB20","Ngày dữ liệu"]].drop_duplicates("Mã"), on="Mã", how="left", suffixes=("", " quét"))
+                st.caption("Ngày dữ liệu CV03 là phiên cuối từng mã; không đồng nghĩa dữ liệu hôm nay.")
+                st.dataframe(cv, hide_index=True, use_container_width=True)
+                if not cv.empty:
+                    target = st.selectbox("Mã mở biểu đồ", sorted(cv["Mã"].unique()), key="cv03_target")
+                    if st.button("Chọn mã trên biểu đồ", key="cv03_open"):
+                        st.session_state["stocklab_chart_symbol_picker"] = [target]
+                        st.session_state["cv03_chart_enabled"] = True
+                        st.session_state["stocklab_chart_timeframe"] = "1D"
+                        st.info("Đã chọn mã. Mở tab Biểu đồ kỹ thuật.")
+                st.download_button("Tải CSV CV03", cv.to_csv(index=False).encode("utf-8-sig"), "cv03.csv", "text/csv")
+    
     available_symbols = sorted({
         str(symbol).strip().upper()
         for symbol in result["Mã"].dropna()
