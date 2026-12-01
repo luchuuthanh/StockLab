@@ -1,0 +1,1 @@
+LOCK09 script a47709c5faa9e534dfe8ed1efb1767519c157e8d workflow 41f1668b07653b143f2948916767f22d8624c507 run 46573406640 status queued. Real expectedHeadOid CAS test only pilot. Repository secret remains available to eligible workflows; cannot enforce isolation without trusted workflow/credential boundary. No ruleset or main changes. Await logs.
