@@ -861,7 +861,14 @@ def render_stock_dashboard():
                 if timeframe == "1D" and st.checkbox("CV03 thử nghiệm (D1)", key="cv03_chart_enabled"):
                     try:
                         from cv03_trial_engine import chart_events
-                        cv03_events = chart_events(chart, selected)
+                        cv03_history = clean_chart.dropna(subset=["date", "open", "high", "low", "close", "volume"]).sort_values("date")
+                        replay_dates = pd.to_datetime(chart["date"]).dt.strftime("%Y-%m-%d").tolist()
+                        replay_day = st.select_slider("CV03 Replay · phiên D1", options=replay_dates, value=replay_dates[-1], key=f"cv03_replay_{selected}_{chart_days}")
+                        cutoff = pd.Timestamp(replay_day)
+                        cv03_history = cv03_history[pd.to_datetime(cv03_history["date"]) <= cutoff]
+                        chart = chart[pd.to_datetime(chart["date"]) <= cutoff].copy()
+                        cv03_events = [e for e in chart_events(cv03_history, selected) if e["time"] >= replay_dates[0]]
+                        st.caption(f"Replay đến {replay_day} · {len(cv03_events)} tín hiệu trong khoảng hiển thị. Không dùng phiên tương lai.")
                     except Exception as exc:
                         st.warning(f"CV03 chưa tính được: {exc}")
                 render_lightweight_chart(chart, selected, timeframe=timeframe, cv03_events=cv03_events)
