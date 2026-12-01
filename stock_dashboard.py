@@ -796,12 +796,38 @@ def render_stock_dashboard():
             st.caption(f"Đã xử lý {scan['total']-len(scan['remaining'])}/{scan['total']} mã; lỗi {len(scan['errors'])}")
             if scan["errors"]:
                 st.write(scan["errors"])
+            if not scan["remaining"] and st.button("Lưu lịch sử lượt quét CV03", key="cv03_save"):
+                from pathlib import Path
+                import json
+                import tempfile
+                import os
+                history_dir = Path("data") / "cv03_trial_history"
+                try:
+                    history_dir.mkdir(parents=True, exist_ok=True)
+                    payload = {"saved_at": pd.Timestamp.now(tz="Asia/Ho_Chi_Minh").isoformat(), "total": scan["total"], "errors": scan["errors"], "rows": scan["rows"]}
+                    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=history_dir, suffix=".tmp", delete=False) as out:
+                        json.dump(payload, out, ensure_ascii=False, allow_nan=False)
+                        temp_name = out.name
+                    destination = history_dir / (pd.Timestamp.now(tz="UTC").strftime("%Y%m%dT%H%M%S%f") + ".json")
+                    os.replace(temp_name, destination)
+                    st.success("Đã lưu lịch sử trên máy chủ thử nghiệm.")
+                except Exception as exc:
+                    st.error(f"Không lưu được lịch sử: {exc}")
+            st.caption("Lịch sử lưu cục bộ máy chủ thử nghiệm; không bảo đảm tồn tại sau khi khởi động lại.")
             if scan["rows"]:
                 cv = pd.DataFrame(scan["rows"])
                 mode = st.radio("Loại tín hiệu", ["Mới", "Đang hiệu lực", "Lịch sử"], horizontal=True, key="cv03_mode")
                 if mode != "Lịch sử":
                     cv = cv[cv[mode]]
                 cv = cv.merge(result[["Mã","MOM10 (FireAnt)","ROC14 (%)","KLGD TB20","Ngày dữ liệu"]].drop_duplicates("Mã"), on="Mã", how="left", suffixes=("", " quét"))
+                use_mom = st.checkbox("Kết hợp MOM10", key="cv03_mom")
+                use_roc = st.checkbox("Kết hợp ROC14", key="cv03_roc")
+                min_volume = st.number_input("KLGD TB20 tối thiểu", min_value=0, value=50000, step=10000, key="cv03_volume")
+                cv = cv[pd.to_numeric(cv["KLGD TB20"], errors="coerce").ge(min_volume)]
+                if use_mom:
+                    cv = cv[pd.to_numeric(cv["MOM10 (FireAnt)"], errors="coerce").ge(st.number_input("MOM10 tối thiểu", value=4.0, key="cv03_mom_floor"))]
+                if use_roc:
+                    cv = cv[pd.to_numeric(cv["ROC14 (%)"], errors="coerce").ge(st.number_input("ROC14 tối thiểu", value=4.0, key="cv03_roc_floor"))]
                 st.caption("Ngày dữ liệu CV03 là phiên cuối từng mã; không đồng nghĩa dữ liệu hôm nay.")
                 st.dataframe(cv, hide_index=True, use_container_width=True)
                 if not cv.empty:
