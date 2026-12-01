@@ -857,7 +857,14 @@ def render_stock_dashboard():
                 price_metric.metric(close_label, f"{last['close']:,.2f}")
                 volume_metric.metric("Khối lượng", f"{last['volume']:,.0f}")
                 from lightweight_chart import render_lightweight_chart
-                render_lightweight_chart(chart, selected, timeframe=timeframe)
+                cv03_events = []
+                if timeframe == "1D" and st.checkbox("CV03 thử nghiệm (D1)", key="cv03_chart_enabled"):
+                    try:
+                        from cv03_trial_engine import chart_events
+                        cv03_events = chart_events(chart, selected)
+                    except Exception as exc:
+                        st.warning(f"CV03 chưa tính được: {exc}")
+                render_lightweight_chart(chart, selected, timeframe=timeframe, cv03_events=cv03_events)
                 st.caption("Mũi tên của Bộ chỉ báo mua bán được tính theo khung nến đang chọn.")
                 st.dataframe(chart.tail(30).sort_values("date", ascending=False), use_container_width=True, hide_index=True)
         except Exception as exc:
