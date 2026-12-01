@@ -837,19 +837,47 @@ const cv03Detail=document.createElement('div');
 cv03Detail.setAttribute('aria-live','polite');
 cv03Detail.hidden=true;
 document.getElementById('price').after(cv03Detail);
-const cv03Labels={bat_dau_gom:'Bắt đầu gom',cho_sma30:'Chờ SMA30',tai_gom:'Tái gom',gom_tich_luy:'Gom tích lũy',canh_bao_song_lon:'Cảnh báo sóng lớn',gom_that_bai:'Gom thất bại',song_duy_tri:'Sóng duy trì',song_dieu_chinh:'Sóng điều chỉnh',canh_bao_vung_ban:'Cảnh báo vùng bán',vung_ban_xac_nhan:'Xác nhận vùng bán',confirmed_wave_end:'Kết thúc sóng',peak2_warning:'Đỉnh 2',continuation:'Tiếp diễn',reentry_note:'Canh mua lại SMA30',reentry_end:'Kết thúc ghi chú SMA30'};
+const cv03Labels={bat_dau_gom:'Bắt đầu gom',cho_sma30:'Chờ SMA30',tai_gom:'Tái gom',gom_tich_luy:'Gom tích lũy',canh_bao_song_lon:'Cảnh báo sóng lớn',gom_that_bai:'Gom thất bại',song_duy_tri:'Sóng duy trì',song_dieu_chinh:'Sóng điều chỉnh',canh_bao_vung_ban:'Cảnh báo vùng bán',vung_ban_xac_nhan:'Xác nhận vùng bán',confirmed_wave_end:'Kết thúc sóng',peak2_warning:'Đỉnh 2',continuation:'Tiếp diễn',continuation_pending:'N+3 chờ xác nhận',reentry_note:'Canh mua lại SMA30',reentry_end:'Kết thúc ghi chú SMA30'};
 const cv03Dates=new Set(data.candles.map(x=>x.time));
 const cv03Rows=[...new Map((data.cv03||[]).filter(x=>x.id&&cv03Dates.has(x.time)&&cv03Labels[x.kind]).map(x=>[x.id,x])).values()].sort((a,b)=>a.time.localeCompare(b.time));
 let cv03On=false;
 function cv03Markers(rows){return rows.map(x=>({time:x.time,position:'aboveBar',shape:'circle',color:x.kind==='confirmed_wave_end'?'#ef5350':x.kind==='continuation'?'#26a69a':'#eab308',text:cv03Labels[x.kind]}));}
 cv03Button.onclick=()=>{cv03On=!cv03On;cv03Button.classList.toggle('active',cv03On);cv03Button.setAttribute('aria-pressed',String(cv03On));candle.setMarkers(cv03On?cv03Markers(cv03Rows.filter(x=>cv03Filter.value==='all'||x.kind===cv03Filter.value)):[]);cv03Detail.hidden=!cv03On;cv03Detail.textContent=cv03Rows.length?'Chạm nến để xem CV03':'Chưa có dữ liệu CV03';};
-price.subscribeClick(p=>{if(!cv03On)return;cv03Detail.textContent=cv03Rows.filter(x=>x.time===p.time).map(x=>cv03Labels[x.kind]+' · '+JSON.stringify(x.detail||{})).join(' | ')||'Không có tín hiệu CV03';});
+price.subscribeClick(p=>{if(!cv03On)return;cv03Detail.textContent=cv03Rows.filter(x=>x.time===p.time&&(cv03Filter.value==='all'||x.kind===cv03Filter.value)).map(x=>cv03Labels[x.kind]+' · '+JSON.stringify(x.detail||{})).join(' | ')||'Không có tín hiệu CV03';});
 const cv03Filter=document.createElement('select');
 cv03Filter.setAttribute('aria-label','Lọc cờ CV03');
 for(const [key,label] of [['all','Tất cả CV03'],...Object.entries(cv03Labels)]){const option=document.createElement('option');option.value=key;option.textContent=label;cv03Filter.appendChild(option);}
 cv03Filter.onchange=()=>{if(cv03On)candle.setMarkers(cv03Markers(cv03Rows.filter(x=>cv03Filter.value==='all'||x.kind===cv03Filter.value)));};
 toolbar.appendChild(cv03Button);
 toolbar.appendChild(cv03Filter);
+const cv03Band=document.createElement('div');
+cv03Band.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2';
+const cv03Host=document.getElementById('price');
+cv03Host.style.position='relative';
+cv03Host.appendChild(cv03Band);
+function drawCV03Bands(){
+    cv03Band.replaceChildren();
+    if(!cv03On)return;
+    let start=null;
+    const intervals=[];
+    for(const x of cv03Rows){
+        if(x.kind==='reentry_note'&&start===null)start=x.time;
+        if(x.kind==='reentry_end'&&start!==null){intervals.push([start,x.time]);start=null;}
+    }
+    if(start!==null&&data.candles.length)intervals.push([start,data.candles[data.candles.length-1].time]);
+    for(const [a,b] of intervals){
+        const left=price.timeScale().timeToCoordinate(a),right=price.timeScale().timeToCoordinate(b);
+        if(left===null||right===null)continue;
+        const band=document.createElement('div');
+        band.style.cssText='position:absolute;top:0;bottom:0;background:rgba(234,179,8,.13);border-left:1px solid #eab308;';
+        band.style.left=Math.min(left,right)+'px';band.style.width=Math.max(2,Math.abs(right-left))+'px';
+        cv03Band.appendChild(band);
+    }
+}
+const cv03ToggleOriginal=cv03Button.onclick;
+cv03Button.onclick=()=>{cv03ToggleOriginal();drawCV03Bands();};
+price.timeScale().subscribeVisibleLogicalRangeChange(drawCV03Bands);
+
 const notesButton=document.createElement('button');
 notesButton.textContent='Chú thích';
 notesButton.classList.add('active');
