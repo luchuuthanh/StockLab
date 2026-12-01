@@ -1,0 +1,32 @@
+name: LOCK08 gateway identity
+on:
+  push:
+    branches: [research/rrt-integrate04]
+    paths: ['research/rrt/LOCK08-trigger.txt']
+permissions:
+  contents: read
+jobs:
+  identity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check credentials configured
+        env:
+          APP_ID: ${{ vars.RRT_APP_ID }}
+          APP_KEY: ${{ secrets.RRT_APP_PRIVATE_KEY }}
+        run: |
+          test -n "$APP_ID" && test -n "$APP_KEY" || { echo 'Missing gateway credentials'; exit 1; }
+      - uses: actions/create-github-app-token@v2
+        id: gateway
+        with:
+          app-id: ${{ vars.RRT_APP_ID }}
+          private-key: ${{ secrets.RRT_APP_PRIVATE_KEY }}
+          permission-contents: write
+      - name: Verify installation scope without writing
+        env:
+          GH_TOKEN: ${{ steps.gateway.outputs.token }}
+        run: |
+          gh api installation/repositories --jq '.repositories[].full_name' > repos.txt
+          cat repos.txt
+          test "$(cat repos.txt)" = 'luchuuthanh/StockLab'
+          echo 'PASS installation repository scope'
