@@ -840,10 +840,17 @@ document.getElementById('price').after(cv03Detail);
 const cv03Labels={bat_dau_gom:'Bắt đầu gom',cho_sma30:'Chờ SMA30',tai_gom:'Tái gom',gom_tich_luy:'Gom tích lũy',canh_bao_song_lon:'Cảnh báo sóng lớn',gom_that_bai:'Gom thất bại',song_duy_tri:'Sóng duy trì',song_dieu_chinh:'Sóng điều chỉnh',canh_bao_vung_ban:'Cảnh báo vùng bán',vung_ban_xac_nhan:'Xác nhận vùng bán',confirmed_wave_end:'Kết thúc sóng',peak2_warning:'Đỉnh 2',continuation:'Tiếp diễn',continuation_pending:'N+3 chờ xác nhận',reentry_note:'Canh mua lại SMA30',reentry_end:'Kết thúc ghi chú SMA30'};
 const cv03Dates=new Set(data.candles.map(x=>x.time));
 const cv03Rows=[...new Map((data.cv03||[]).filter(x=>x.id&&cv03Dates.has(x.time)&&cv03Labels[x.kind]).map(x=>[x.id,x])).values()].sort((a,b)=>a.time.localeCompare(b.time));
+const cv03Fields={close:'Giá đóng cửa',macd:'MACD',macd_pct:'MACD (%)',rsi:'RSI14',obv:'OBV',obv30:'OBV SMA30',sma20:'SMA20',sma30:'SMA30',ema7:'EMA7',divergence:'Phân kỳ',age:'Số phiên',peak1:'Giá đỉnh 1',peak1_date:'Ngày đỉnh 1',threshold:'Ngưỡng vượt đỉnh',breakout_date:'Ngày N',near_sma30_pct:'Khoảng cách SMA30 (%)'};
+function cv03Describe(x){
+    const d=x.detail||{};
+    const parts=Object.entries(cv03Fields).filter(([k])=>d[k]!=null&&d[k]!==''&&d[k]!=='None').map(([k,label])=>label+': '+(typeof d[k]==='number'?d[k].toLocaleString('vi-VN',{maximumFractionDigits:3}):String(d[k])));
+    return cv03Labels[x.kind]+' · '+x.time+(parts.length?' — '+parts.join(' · '):'');
+}
+cv03Detail.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;padding:8px;font-size:13px;line-height:1.5';
 let cv03On=false;
 function cv03Markers(rows){return rows.map(x=>({time:x.time,position:'aboveBar',shape:'circle',color:x.kind==='confirmed_wave_end'?'#ef5350':x.kind==='continuation'?'#26a69a':'#eab308',text:cv03Labels[x.kind]}));}
 cv03Button.onclick=()=>{cv03On=!cv03On;cv03Button.classList.toggle('active',cv03On);cv03Button.setAttribute('aria-pressed',String(cv03On));candle.setMarkers(cv03On?cv03Markers(cv03Rows.filter(x=>cv03Filter.value==='all'||x.kind===cv03Filter.value)):[]);cv03Detail.hidden=!cv03On;cv03Detail.textContent=cv03Rows.length?'Chạm nến để xem CV03':'Chưa có dữ liệu CV03';};
-price.subscribeClick(p=>{if(!cv03On)return;cv03Detail.textContent=cv03Rows.filter(x=>x.time===p.time&&(cv03Filter.value==='all'||x.kind===cv03Filter.value)).map(x=>cv03Labels[x.kind]+' · '+JSON.stringify(x.detail||{})).join(' | ')||'Không có tín hiệu CV03';});
+price.subscribeClick(p=>{if(!cv03On)return;cv03Detail.textContent=cv03Rows.filter(x=>x.time===p.time&&(cv03Filter.value==='all'||x.kind===cv03Filter.value)).map(x=>cv03Describe(x)).join('\\n')||'Không có tín hiệu CV03';});
 const cv03Filter=document.createElement('select');
 cv03Filter.setAttribute('aria-label','Lọc cờ CV03');
 for(const [key,label] of [['all','Tất cả CV03'],...Object.entries(cv03Labels)]){const option=document.createElement('option');option.value=key;option.textContent=label;cv03Filter.appendChild(option);}
