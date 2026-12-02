@@ -244,31 +244,29 @@ jobs:
           else
             echo "Market scan files unchanged."
           fi
-      - name: Check Vnstock API and sample data (optional)
+      - name: Check Vnstock 6 fallback (when configured)
         env:
-          VNSTOCK_API_KEY: ${{ secrets.VNSTOCK_API_KEY }}
+          DNSE_API_KEY: ${{ secrets.DNSE_API_KEY }}
+          DNSE_API_SECRET: ${{ secrets.DNSE_API_SECRET }}
+          FHSC_API_KEY: ${{ secrets.FHSC_API_KEY }}
+          SSI_API_KEY: ${{ secrets.SSI_API_KEY }}
+          SSI_API_SECRET: ${{ secrets.SSI_API_SECRET }}
+          TCBS_API_KEY: ${{ secrets.TCBS_API_KEY }}
         run: |
           python - <<'PY'
           from datetime import date, timedelta
-          import os
-          import vnstock
-          from vnstock import Listing, Quote
-          import pandas as pd
+          from os import getenv
+          from stock_dashboard import VNSTOCK_SOURCE_KEYS, fetch_daily_quotes
 
-          if not os.environ.get("VNSTOCK_API_KEY"):
-              print("Skipping live-data smoke test: VNSTOCK_API_KEY is not configured.")
+          if not any(all(getenv(key, "").strip() for key in keys)
+                     for keys in VNSTOCK_SOURCE_KEYS.values()):
+              print("Skipping live Vnstock fallback check: no configured provider.")
               raise SystemExit(0)
-          vnstock.login(os.environ["VNSTOCK_API_KEY"])
-          listing = pd.DataFrame(Listing(source="kbs").symbols_by_exchange())
-          assert {"symbol", "exchange"}.issubset(listing.columns), listing.columns.tolist()
-          assert listing["exchange"].astype(str).str.upper().isin(["HOSE", "HNX", "UPCOM"]).any()
 
           end = date.today()
           start = end - timedelta(days=30)
-          history = Quote(source="kbs", symbol="FPT").history(
-              start=start.isoformat(), end=end.isoformat(), interval="1D"
-          )
-          assert isinstance(history, pd.DataFrame) and not history.empty
-          assert {"time", "open", "high", "low", "close", "volume"}.issubset(history.columns), history.columns.tolist()
-          print(f"Vnstock smoke test OK: {len(listing)} symbols; {len(history)} FPT candles")
+          candles, source = fetch_daily_quotes("FPT", start.isoformat(), end.isoformat())
+          required = {"date", "open", "high", "low", "close", "volume"}
+          assert not candles.empty and required.issubset(candles.columns)
+          print(f"Vnstock fallback OK: {source}; {len(candles)} FPT candles")
           PY
