@@ -780,6 +780,35 @@ def render_stock_dashboard():
         from cv03_trial_filter import summarize
         from cv03_trial_engine import chart_events
         universe = sorted({str(x).strip().upper() for x in result["Mã"].dropna() if str(x).strip()})
+        st.subheader("Biểu đồ CV03 riêng")
+        chart_symbol = st.selectbox("Mã xem biểu đồ CV03", universe, index=None,
+                                    placeholder="Chọn mã, ví dụ CTG hoặc BMP", key="cv03_chart_symbol")
+
+        def select_cv03_chart(symbol, signal_day=None):
+            st.session_state["cv03_open_session"] = (symbol, signal_day)
+
+        st.button("Mở biểu đồ CV03 riêng", key="cv03_open_direct", disabled=chart_symbol is None,
+                  on_click=select_cv03_chart, args=(chart_symbol,))
+        opened = st.session_state.get("cv03_open_session")
+        if opened and st.button("Quay lại bộ lọc", key="cv03_close"):
+            del st.session_state["cv03_open_session"]
+            opened = None
+        if opened:
+            from cv03_chart_view import chart_html
+            import streamlit.components.v1 as components
+            target, signal_day = opened
+            try:
+                raw, source = fetch_chart_quotes(target, cv03_start, today_cv.isoformat())
+                daily, warning = sanitize_daily_chart_bars(raw)
+                daily = daily.dropna(subset=["date","open","high","low","close","volume"])
+                if daily.empty:
+                    raise MarketDataError("Không có nến D1 hợp lệ.")
+                initial_day = signal_day or pd.Timestamp(daily["date"].max()).strftime("%Y-%m-%d")
+                components.html(chart_html(daily, target, initial_day), height=1180, scrolling=True)
+            except Exception as exc:
+                st.error(f"Biểu đồ CV03 {target}: {exc}")
+
+        st.subheader("Quét tín hiệu CV03")
         st.caption("CV03 thử nghiệm D1 · quét theo lô, không giới hạn 32 mã.")
         symbol_filter = st.selectbox("Mã quét CV03", ["Tất cả", *universe], key="cv03_scan_symbol")
         if st.button("Bắt đầu quét CV03", key="cv03_start"):
@@ -858,23 +887,8 @@ def render_stock_dashboard():
                 if not cv.empty:
                     choices = list(cv[["Mã","Ngày tín hiệu","Tín hiệu"]].drop_duplicates().itertuples(index=False, name=None))
                     choice = st.selectbox("Mở phiên tín hiệu", choices, format_func=lambda r: " · ".join(r), key="cv03_target_session")
-                    if st.button("Mở biểu đồ CV03 riêng", key="cv03_open"):
-                        st.session_state["cv03_open_session"] = choice[:2]
-                opened = st.session_state.get("cv03_open_session")
-                if opened and st.button("Quay lại bộ lọc", key="cv03_close"):
-                    del st.session_state["cv03_open_session"]
-                    opened = None
-                if opened:
-                    from cv03_chart_view import chart_html
-                    import streamlit.components.v1 as components
-                    target, signal_day = opened
-                    try:
-                        raw, source = fetch_chart_quotes(target, cv03_start, today_cv.isoformat())
-                        daily, warning = sanitize_daily_chart_bars(raw)
-                        daily = daily.dropna(subset=["date","open","high","low","close","volume"])
-                        components.html(chart_html(daily, target, signal_day), height=1180, scrolling=True)
-                    except Exception as exc:
-                        st.error(f"Biểu đồ CV03 {target}: {exc}")
+                    st.button("Mở biểu đồ từ phiên tín hiệu", key="cv03_open",
+                              on_click=select_cv03_chart, args=choice[:2])
                 st.download_button("Tải CSV CV03", cv.to_csv(index=False).encode("utf-8-sig"), "cv03.csv", "text/csv")
 
     available_symbols = sorted({
