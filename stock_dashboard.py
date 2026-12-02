@@ -706,7 +706,7 @@ def render_stock_dashboard():
         ["🔎 Bộ lọc cổ phiếu", "📊 Biểu đồ kỹ thuật", "🕯️ So sánh 2 CP", "📋 Toàn bộ thị trường", "Nhật ký dữ liệu"]
     )
     with tab_scan:
-        mom_tab, roc_tab, signals_tab = st.tabs(["MOM10 ≥ ngưỡng", "ROC14 ≥ ngưỡng", "Tín hiệu mua bán"])
+        mom_tab, roc_tab, signals_tab, cv03_tab = st.tabs(["MOM10 ≥ ngưỡng", "ROC14 ≥ ngưỡng", "Tín hiệu mua bán", "CV03"])
         with roc_tab:
             st.subheader("Danh sách ROC14 độc lập · phần trăm thay đổi 14 phiên")
             st.caption("Không yêu cầu MOM10 đạt ngưỡng. Vẫn áp dụng khối lượng tối thiểu và EMA100 nếu bật.")
@@ -772,6 +772,104 @@ def render_stock_dashboard():
                 )
             else:
                 st.info("Hai bảng sẽ có dữ liệu sau lượt quét D1 đầu tiên của Bộ tín hiệu mua bán 4.")
+
+    with cv03_tab:
+        # Give the five-year CV03 review a year of earlier indicator history.
+        today_cv = vietnam_market_date()
+        cv03_start = (pd.Timestamp(today_cv) - pd.DateOffset(years=6)).date().isoformat()
+        from cv03_trial_filter import summarize
+        from cv03_trial_engine import chart_events
+        universe = sorted({str(x).strip().upper() for x in result["Mã"].dropna() if str(x).strip()})
+        st.caption("CV03 thử nghiệm D1 · quét theo lô, không giới hạn 32 mã.")
+        if st.button("Bắt đầu quét CV03", key="cv03_start"):
+            st.session_state["cv03_scan"] = {"remaining": universe.copy(), "rows": [], "errors": {}, "total": len(universe)}
+        scan = st.session_state.get("cv03_scan")
+        if scan is not None:
+            if st.button("Quét 10 mã tiếp theo", key="cv03_next", disabled=not scan["remaining"]):
+                for symbol in scan["remaining"][:10]:
+                    try:
+                        raw, source = fetch_chart_quotes(symbol, cv03_start, today_cv.isoformat())
+                        clean, warning = sanitize_daily_chart_bars(raw)
+                        clean = clean.dropna(subset=["date","open","high","low","close","volume"]).sort_values("date")
+                        scan["rows"].extend(summarize(symbol, clean, chart_events(clean, symbol)))
+                    except Exception as exc:
+                        scan["errors"][symbol] = str(exc)
+                    scan["remaining"].remove(symbol)
+            st.caption(f"Đã xử lý {scan['total']-len(scan['remaining'])}/{scan['total']} mã; lỗi {len(scan['errors'])}")
+            if scan["errors"]:
+                st.write(scan["errors"])
+            if not scan["remaining"] and st.button("Lưu lịch sử lượt quét CV03", key="cv03_save"):
+                from pathlib import Path
+                import json
+                import tempfile
+                import os
+                history_dir = Path("data") / "cv03_trial_history"
+                try:
+                    history_dir.mkdir(parents=True, exist_ok=True)
+                    payload = {"saved_at": pd.Timestamp.now(tz="Asia/Ho_Chi_Minh").isoformat(), "total": scan["total"], "errors": scan["errors"], "rows": scan["rows"]}
+                    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=history_dir, suffix=".tmp", delete=False) as out:
+                        json.dump(payload, out, ensure_ascii=False, allow_nan=False)
+                        temp_name = out.name
+                    destination = history_dir / (pd.Timestamp.now(tz="UTC").strftime("%Y%m%dT%H%M%S%f") + ".json")
+                    os.replace(temp_name, destination)
+                    st.success("Đã lưu lịch sử trên máy chủ thử nghiệm.")
+                except Exception as exc:
+                    st.error(f"Không lưu được lịch sử: {exc}")
+            st.caption("Lịch sử lưu cục bộ máy chủ thử nghiệm; không bảo đảm tồn tại sau khi khởi động lại.")
+            if scan["rows"]:
+                cv = pd.DataFrame(scan["rows"])
+                mode = st.radio("Loại tín hiệu", ["Mới", "Đang hiệu lực", "Lịch sử"], horizontal=True, key="cv03_mode")
+                if mode != "Lịch sử":
+                    cv = cv[cv[mode]]
+                # Match indicator values to the same D1 session; never use a newer scan.
+                metrics = result[["Mã","MOM10 (FireAnt)","ROC14 (%)","KLGD TB20","Ngày dữ liệu"]].copy()
+                metrics["Ngày dữ liệu"] = pd.to_datetime(metrics["Ngày dữ liệu"], errors="coerce").dt.strftime("%Y-%m-%d")
+                metrics = metrics.dropna(subset=["Ngày dữ liệu"]).drop_duplicates(["Mã","Ngày dữ liệu"], keep=False)
+                cv = cv.merge(metrics, on=["Mã","Ngày dữ liệu"], how="left", validate="many_to_one")
+                missing_metrics = cv["KLGD TB20"].isna()
+                if missing_metrics.any():
+                    st.warning(f"{cv.loc[missing_metrics, 'Mã'].nunique()} mã thiếu chỉ báo cùng phiên; không dùng dữ liệu phiên khác.")
+                kinds = st.multiselect("Trạng thái CV03", sorted(cv["Tín hiệu"].unique()), key="cv03_kinds")
+                if kinds:
+                    cv = cv[cv["Tín hiệu"].isin(kinds)]
+                use_mom = st.checkbox("Kết hợp MOM10", key="cv03_mom")
+                use_roc = st.checkbox("Kết hợp ROC14", key="cv03_roc")
+                min_volume = st.number_input("KLGD TB20 tối thiểu", min_value=0, value=50000, step=10000, key="cv03_volume")
+                cv = cv[pd.to_numeric(cv["KLGD TB20"], errors="coerce").ge(min_volume)]
+                if use_mom:
+                    cv = cv[pd.to_numeric(cv["MOM10 (FireAnt)"], errors="coerce").ge(st.number_input("MOM10 tối thiểu", value=4.0, key="cv03_mom_floor"))]
+                if use_roc:
+                    cv = cv[pd.to_numeric(cv["ROC14 (%)"], errors="coerce").ge(st.number_input("ROC14 tối thiểu", value=4.0, key="cv03_roc_floor"))]
+                st.caption("Ngày dữ liệu CV03 là phiên cuối từng mã; không đồng nghĩa dữ liệu hôm nay.")
+                def open_cv03_row():
+                    rows = st.session_state["cv03_result_table"]["selection"]["rows"]
+                    if rows:
+                        selected_row = cv.iloc[rows[0]]
+                        st.session_state["cv03_open_session"] = (selected_row["Mã"], selected_row["Ngày tín hiệu"])
+
+                st.dataframe(cv, hide_index=True, use_container_width=True, key="cv03_result_table",
+                             selection_mode="single-row", on_select=open_cv03_row)
+                if not cv.empty:
+                    choices = list(cv[["Mã","Ngày tín hiệu","Tín hiệu"]].drop_duplicates().itertuples(index=False, name=None))
+                    choice = st.selectbox("Mở phiên tín hiệu", choices, format_func=lambda r: " · ".join(r), key="cv03_target_session")
+                    if st.button("Mở biểu đồ CV03 riêng", key="cv03_open"):
+                        st.session_state["cv03_open_session"] = choice[:2]
+                opened = st.session_state.get("cv03_open_session")
+                if opened and st.button("Quay lại bộ lọc", key="cv03_close"):
+                    del st.session_state["cv03_open_session"]
+                    opened = None
+                if opened:
+                    from cv03_chart_view import chart_html
+                    import streamlit.components.v1 as components
+                    target, signal_day = opened
+                    try:
+                        raw, source = fetch_chart_quotes(target, cv03_start, today_cv.isoformat())
+                        daily, warning = sanitize_daily_chart_bars(raw)
+                        daily = daily.dropna(subset=["date","open","high","low","close","volume"])
+                        components.html(chart_html(daily, target, signal_day), height=1180, scrolling=True)
+                    except Exception as exc:
+                        st.error(f"Biểu đồ CV03 {target}: {exc}")
+                st.download_button("Tải CSV CV03", cv.to_csv(index=False).encode("utf-8-sig"), "cv03.csv", "text/csv")
 
     available_symbols = sorted({
         str(symbol).strip().upper()
