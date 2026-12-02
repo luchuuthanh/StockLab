@@ -933,6 +933,7 @@ def render_stock_dashboard():
                 chart_symbols.append(symbol)
         selected = chart_symbols[0] if chart_symbols else default_chart_symbol
         st.caption("Biểu đồ hiển thị mã đầu tiên. Bảng đối chiếu bên dưới dùng dữ liệu quét cổ phiếu.")
+        show_cv03 = timeframe == "1D" and st.checkbox("Hiện CV03 trên biểu đồ D1", key="cv03_technical")
         try:
             today = vietnam_market_date()
             start = (today - timedelta(days=chart_days)).isoformat()
@@ -975,7 +976,23 @@ def render_stock_dashboard():
                 price_metric.metric(close_label, f"{last['close']:,.2f}")
                 volume_metric.metric("Khối lượng", f"{last['volume']:,.0f}")
                 from lightweight_chart import render_lightweight_chart
-                render_lightweight_chart(chart, selected, timeframe=timeframe)
+                cv03 = None
+                if show_cv03:
+                    from cv03_annotations import chart_notes
+                    from cv03_trial_engine import chart_analysis, features
+
+                    try:
+                        history = clean_chart.dropna(subset=["date", "open", "high", "low", "close", "volume"])
+                        history = history.sort_values("date").drop_duplicates("date", keep="last")
+                        cv03 = chart_analysis(history, selected)
+                        if selected in {"BMP", "CTG"}:
+                            cv03_features = features(history.set_index("date")).reset_index()
+                            cv03_features["date"] = pd.to_datetime(cv03_features["date"]).dt.strftime("%Y-%m-%d")
+                            cv03["notes"] = chart_notes(selected, cv03_features, cv03)
+                    except Exception as exc:
+                        cv03 = None
+                        st.warning(f"Chưa tính được CV03 cho {selected}: {exc}")
+                render_lightweight_chart(chart, selected, timeframe=timeframe, cv03=cv03)
                 st.caption("Mũi tên của Bộ chỉ báo mua bán được tính theo khung nến đang chọn.")
                 st.dataframe(chart.tail(30).sort_values("date", ascending=False), use_container_width=True, hide_index=True)
         except Exception as exc:

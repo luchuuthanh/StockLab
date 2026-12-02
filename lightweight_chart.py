@@ -254,7 +254,7 @@ def early_trade_markers(chart, stochastic, set_four_events):
     return markers
 
 
-def render_lightweight_chart(chart: pd.DataFrame, symbol: str, timeframe: str = "1D") -> None:
+def render_lightweight_chart(chart: pd.DataFrame, symbol: str, timeframe: str = "1D", *, cv03=None) -> None:
     """Render interactive candles with touch navigation, volume and selectable overlays."""
     # Standard Ichimoku (9, 26, 52), with 26-period projection.
     ordered = chart.sort_values("date").drop_duplicates("date", keep="last").copy()
@@ -311,7 +311,7 @@ def render_lightweight_chart(chart: pd.DataFrame, symbol: str, timeframe: str = 
     set_four_events, _, _ = signal_set_four_events(
         chart, stochastic, spans=(tenkan, kijun, span_a, span_b),
     )
-    payload = json.dumps({"candles": candles, "volume": volume, "volumeSma10": volume_sma10,
+    payload = json.dumps({"cv03": cv03, "candles": candles, "volume": volume, "volumeSma10": volume_sma10,
                           "overlays": {k: points(k) for k in ("EMA7", "SMA20", "EMA20", "EMA50", "EMA100")},
                           "rsi": points("RSI14"), "macd": points("MACD"), "mom": points("MOM10"),
                           "signal": points("MACD_SIGNAL"), "hist": points("MACD_HIST"),
@@ -390,6 +390,89 @@ const price=L.createChart(document.getElementById('price'),{...base,width:Math.m
 const candleStyle={upColor:'#26a69a',downColor:'#ef5350',wickUpColor:'#26a69a',wickDownColor:'#ef5350',borderVisible:false};
 const candle=price.addCandlestickSeries(candleStyle);
 candle.setData(data.candles);
+if(data.cv03){
+    const labels={
+        bat_dau_gom:'Bắt đầu gom',cho_sma30:'Chờ SMA30',tai_gom:'Tái gom',
+        gom_tich_luy:'Gom tích lũy',canh_bao_song_lon:'Cảnh báo sóng lớn',
+        gom_that_bai:'Gom thất bại',song_duy_tri:'Sóng duy trì',song_dieu_chinh:'Sóng điều chỉnh',
+        canh_bao_vung_ban:'Cảnh báo vùng bán',vung_ban_xac_nhan:'Xác nhận vùng bán',
+        confirmed_wave_end:'Kết thúc sóng',peak2_warning:'Đỉnh 2',
+        continuation_pending:'N+3 chờ xác nhận',continuation:'N+4 xác nhận tiếp diễn',
+        reentry_note:'Canh mua lại SMA30',reentry_end:'Kết thúc ghi chú SMA30'
+    };
+    const candleDays=data.candles.map(row=>row.time);
+    const sessions=new Set(candleDays);
+    const details=new Map(), markers=new Map(), yellowDays=new Set();
+    const dense=new Set(['cho_sma30','gom_tich_luy','song_duy_tri']);
+    function addDetail(day,text){
+        if(!details.has(day))details.set(day,new Set());
+        details.get(day).add(text);
+    }
+    function addMarker(day,text,rank,color){
+        if(!markers.has(day)||markers.get(day).rank>rank)markers.set(day,{text,rank,color});
+    }
+    for(const event of data.cv03.events){
+        if(!sessions.has(event.time)||!labels[event.kind])continue;
+        const label=labels[event.kind];
+        addDetail(event.time,label);
+        if(!dense.has(event.kind)){
+            const ranks={peak2_warning:0,confirmed_wave_end:1,continuation:2,continuation_pending:3};
+            const shortLabels={continuation:'N+4',continuation_pending:'N+3'};
+            addMarker(event.time,shortLabels[event.kind]||label,ranks[event.kind]??5,
+                event.kind==='confirmed_wave_end'?'#ef5350':'#f6c875');
+        }
+    }
+    for(const row of data.cv03.watch){
+        if(!sessions.has(row.date))continue;
+        if(row.yellow)yellowDays.add(row.date);
+        const support=row.support===null?'':(' · HT15 '+Number(row.support.toFixed(2)));
+        addDetail(row.date,'WATCH45 · N+'+row.offset+support+(row.yellow?' · Vùng gom':''));
+        for(const note of row.notes)addDetail(row.date,note);
+    }
+    for(const row of data.cv03.notes||[]){
+        if(!sessions.has(row.date))continue;
+        addDetail(row.date,row.text);
+        addMarker(row.date,row.text.match(/N\\+\\d+$/)?.[0]||row.text,4,'#f6c875');
+    }
+    candle.setMarkers(candleDays.filter(day=>markers.has(day)).map(day=>{
+        const {text,color}=markers.get(day);
+        return {time:day,position:'aboveBar',shape:'circle',text,color};
+    }));
+    const priceHost=document.getElementById('price');
+    priceHost.style.position='relative';
+    const bands=document.createElement('div');
+    bands.style.cssText='position:absolute;inset:0;overflow:hidden;pointer-events:none';
+    priceHost.appendChild(bands);
+    const detail=document.createElement('div');
+    detail.setAttribute('aria-live','polite');
+    detail.style.cssText='padding:6px 9px;font-size:13px;overflow-wrap:anywhere';
+    detail.textContent='CV03 · Chạm nến để xem tín hiệu và WATCH45';
+    priceHost.after(detail);
+    price.subscribeClick(event=>{
+        if(!event.time)return;
+        const items=details.get(event.time);
+        detail.textContent='CV03 · '+event.time+' · '+(items?[...items].join(' · '):'Không có tín hiệu');
+    });
+    function drawBands(){
+        bands.replaceChildren();
+        const axis=price.timeScale();
+        const spacing=axis.options().barSpacing;
+        const plotWidth=priceHost.clientWidth-price.priceScale('right').width();
+        bands.style.right=Math.max(0,priceHost.clientWidth-plotWidth)+'px';
+        for(const day of yellowDays){
+            const x=axis.timeToCoordinate(day);
+            if(x===null||x+spacing/2<0||x-spacing/2>plotWidth)continue;
+            const band=document.createElement('div');
+            band.style.cssText='position:absolute;top:0;bottom:0;background:rgba(245,200,65,.15)';
+            band.style.left=(x-spacing/2)+'px';
+            band.style.width=spacing+'px';
+            bands.appendChild(band);
+        }
+    }
+    price.timeScale().subscribeVisibleLogicalRangeChange(drawBands);
+    requestAnimationFrame(drawBands);
+}
+
 const averageColors={EMA7:'#f8d05a',SMA20:'#37c3ff',EMA20:'#b48bff',EMA50:'#f59e73',EMA100:'#e5e7eb'};
 const ichimokuColors={Tenkan:'#ff9d43',Kijun:'#e95bb5',SenkouA:'#29bd88',SenkouB:'#f87171',Chikou:'#9acaff'};
 const ichimokuLabel='Ichimoku (9,26,52)';
