@@ -781,8 +781,11 @@ def render_stock_dashboard():
         from cv03_trial_engine import chart_events
         universe = sorted({str(x).strip().upper() for x in result["Mã"].dropna() if str(x).strip()})
         st.caption("CV03 thử nghiệm D1 · quét theo lô, không giới hạn 32 mã.")
+        symbol_filter = st.selectbox("Mã quét CV03", ["Tất cả", *universe], key="cv03_scan_symbol")
         if st.button("Bắt đầu quét CV03", key="cv03_start"):
-            st.session_state["cv03_scan"] = {"remaining": universe.copy(), "rows": [], "errors": {}, "total": len(universe)}
+            symbols = universe if symbol_filter == "Tất cả" else [symbol_filter]
+            st.session_state["cv03_scan"] = {"remaining": symbols.copy(), "rows": [], "errors": {}, "total": len(symbols)}
+            st.session_state.pop("cv03_open_session", None)
         scan = st.session_state.get("cv03_scan")
         if scan is not None:
             if st.button("Quét 10 mã tiếp theo", key="cv03_next", disabled=not scan["remaining"]):
@@ -791,7 +794,14 @@ def render_stock_dashboard():
                         raw, source = fetch_chart_quotes(symbol, cv03_start, today_cv.isoformat())
                         clean, warning = sanitize_daily_chart_bars(raw)
                         clean = clean.dropna(subset=["date","open","high","low","close","volume"]).sort_values("date")
-                        scan["rows"].extend(summarize(symbol, clean, chart_events(clean, symbol)))
+                        rows = summarize(symbol, clean, chart_events(clean, symbol))
+                        # Use the same indicator formulas on the last session of this CV03 scan.
+                        latest = add_indicators(clean.tail(20)).iloc[-1]
+                        columns = {"MOM10 (FireAnt)": "MOM10", "ROC14 (%)": "ROC14", "KLGD TB20": "VOL20"}
+                        for row in rows:
+                            row.update({label: float(latest[key]) if pd.notna(latest[key]) else None
+                                        for label, key in columns.items()})
+                        scan["rows"].extend(rows)
                     except Exception as exc:
                         scan["errors"][symbol] = str(exc)
                     scan["remaining"].remove(symbol)
@@ -821,14 +831,10 @@ def render_stock_dashboard():
                 mode = st.radio("Loại tín hiệu", ["Mới", "Đang hiệu lực", "Lịch sử"], horizontal=True, key="cv03_mode")
                 if mode != "Lịch sử":
                     cv = cv[cv[mode]]
-                # Match indicator values to the same D1 session; never use a newer scan.
-                metrics = result[["Mã","MOM10 (FireAnt)","ROC14 (%)","KLGD TB20","Ngày dữ liệu"]].copy()
-                metrics["Ngày dữ liệu"] = pd.to_datetime(metrics["Ngày dữ liệu"], errors="coerce").dt.strftime("%Y-%m-%d")
-                metrics = metrics.dropna(subset=["Ngày dữ liệu"]).drop_duplicates(["Mã","Ngày dữ liệu"], keep=False)
-                cv = cv.merge(metrics, on=["Mã","Ngày dữ liệu"], how="left", validate="many_to_one")
-                missing_metrics = cv["KLGD TB20"].isna()
-                if missing_metrics.any():
-                    st.warning(f"{cv.loc[missing_metrics, 'Mã'].nunique()} mã thiếu chỉ báo cùng phiên; không dùng dữ liệu phiên khác.")
+                metric_columns = ["MOM10 (FireAnt)", "ROC14 (%)", "KLGD TB20"]
+                if not set(metric_columns).issubset(cv.columns):
+                    cv = cv.reindex(columns=[*cv.columns.difference(metric_columns, sort=False), *metric_columns])
+                    st.info("Bắt đầu lượt quét CV03 mới để cập nhật chỉ báo cùng phiên.")
                 kinds = st.multiselect("Trạng thái CV03", sorted(cv["Tín hiệu"].unique()), key="cv03_kinds")
                 if kinds:
                     cv = cv[cv["Tín hiệu"].isin(kinds)]
