@@ -256,6 +256,7 @@ def early_trade_markers(chart, stochastic, set_four_events):
 
 def render_lightweight_chart(chart: pd.DataFrame, symbol: str, timeframe: str = "1D", *, cv03=None) -> None:
     """Render interactive candles with touch navigation, volume and selectable overlays."""
+    cv03_detail_height = 88 if cv03 else 0
     # Standard Ichimoku (9, 26, 52), with 26-period projection.
     ordered = chart.sort_values("date").drop_duplicates("date", keep="last").copy()
     tenkan, kijun, span_a, span_b = ichimoku_spans(ordered)
@@ -334,6 +335,9 @@ def render_lightweight_chart(chart: pd.DataFrame, symbol: str, timeframe: str = 
 button{background:#263446;color:#e4eaf2;border:1px solid #415168;border-radius:7px;padding:9px 12px}
 button.active{background:#186b7c;border-color:#32c7c5}#status{padding:4px 10px;min-height:18px;color:#b5c7d8}
 #error{padding:12px;color:#f6bd60}
+#cv03-detail{box-sizing:border-box;height:CV03_DETAIL_HEIGHTpx;overflow:auto;padding:7px 10px;background:#172233;border-top:1px solid #35465a;line-height:1.4;overflow-wrap:anywhere;overscroll-behavior:contain}
+#cv03-detail p{margin:3px 0;color:#c8d2df}
+#cv03-detail ul{margin:3px 0 0;padding-left:19px}
 #price,#volume,.indicator-chart{position:relative}
 .session-line,.session-values{position:absolute;z-index:2;pointer-events:none}
 .session-line{top:0;bottom:0;border-left:1px dashed #d7e0ed}
@@ -372,6 +376,7 @@ else {try {
 const L=window.LightweightCharts;
 const compactScreen=window.matchMedia('(max-width: 600px)');
 const chartFrame=window.frameElement;
+const cv03DetailHeight=CV03_DETAIL_HEIGHT;
 let signalExtraHeight=0;
 const baseAxisWidth=84;
 function chartSizes(){
@@ -379,7 +384,7 @@ function chartSizes(){
     const header=30;
     const controlsHeight=document.getElementById('toolbar').offsetHeight
         +document.getElementById('status').offsetHeight;
-    const frameHeight=chartFrame?chartFrame.clientHeight-signalExtraHeight-355:window.innerHeight-355;
+    const frameHeight=(chartFrame?chartFrame.clientHeight-signalExtraHeight:window.innerHeight)-355-cv03DetailHeight;
     const plotHeight=Math.max(390,frameHeight-controlsHeight-2*header-8);
     const price=Math.round(plotHeight*0.44);
     const volume=Math.round(plotHeight*0.11);
@@ -408,8 +413,8 @@ if(data.cv03){
         if(!details.has(day))details.set(day,new Set());
         details.get(day).add(text);
     }
-    function addMarker(day,text,rank,color){
-        if(!markers.has(day)||markers.get(day).rank>rank)markers.set(day,{text,rank,color});
+    function addMarker(day,rank,color,shape){
+        if(!markers.has(day)||markers.get(day).rank>rank)markers.set(day,{rank,color,shape});
     }
     for(const event of data.cv03.events){
         if(!sessions.has(event.time)||!labels[event.kind])continue;
@@ -417,9 +422,9 @@ if(data.cv03){
         addDetail(event.time,label);
         if(!dense.has(event.kind)){
             const ranks={peak2_warning:0,confirmed_wave_end:1,continuation:2,continuation_pending:3};
-            const shortLabels={continuation:'N+4',continuation_pending:'N+3'};
-            addMarker(event.time,shortLabels[event.kind]||label,ranks[event.kind]??5,
-                event.kind==='confirmed_wave_end'?'#ef5350':'#f6c875');
+            const waveEnd=event.kind==='confirmed_wave_end';
+            addMarker(event.time,ranks[event.kind]??5,waveEnd?'#ef5350':'#f6c875',
+                waveEnd?'arrowDown':event.kind==='peak2_warning'?'square':'circle');
         }
     }
     for(const row of data.cv03.watch){
@@ -432,11 +437,11 @@ if(data.cv03){
     for(const row of data.cv03.notes||[]){
         if(!sessions.has(row.date))continue;
         addDetail(row.date,row.text);
-        addMarker(row.date,row.text.match(/N\\+\\d+$/)?.[0]||row.text,4,'#f6c875');
+        addMarker(row.date,4,'#f6c875','circle');
     }
     candle.setMarkers(candleDays.filter(day=>markers.has(day)).map(day=>{
-        const {text,color}=markers.get(day);
-        return {time:day,position:'aboveBar',shape:'circle',text,color};
+        const {color,shape}=markers.get(day);
+        return {time:day,position:'aboveBar',shape,color,size:0.75};
     }));
     const priceHost=document.getElementById('price');
     priceHost.style.position='relative';
@@ -444,14 +449,35 @@ if(data.cv03){
     bands.style.cssText='position:absolute;inset:0;overflow:hidden;pointer-events:none';
     priceHost.appendChild(bands);
     const detail=document.createElement('div');
+    detail.id='cv03-detail';
+    detail.tabIndex=0;
+    detail.setAttribute('aria-label','Chi tiết tín hiệu CV03 theo phiên');
     detail.setAttribute('aria-live','polite');
-    detail.style.cssText='padding:6px 9px;font-size:13px;overflow-wrap:anywhere';
-    detail.textContent='CV03 · Chạm nến để xem tín hiệu và WATCH45';
+    const detailTitle=document.createElement('strong');
+    detailTitle.textContent='CV03';
+    const detailBody=document.createElement('div');
+    detailBody.innerHTML='<p>Chạm vào nến để xem ghi chú của phiên.</p>';
+    detail.append(detailTitle,detailBody);
     priceHost.after(detail);
     price.subscribeClick(event=>{
-        if(!event.time)return;
+        if(!sessions.has(event.time))return;
         const items=details.get(event.time);
-        detail.textContent='CV03 · '+event.time+' · '+(items?[...items].join(' · '):'Không có tín hiệu');
+        const [year,month,day]=event.time.split('-');
+        detailTitle.textContent='CV03 · '+day+'/'+month+'/'+year;
+        if(items){
+            const list=document.createElement('ul');
+            for(const text of items){
+                const item=document.createElement('li');
+                item.textContent=text;
+                list.appendChild(item);
+            }
+            detailBody.replaceChildren(list);
+        } else {
+            const empty=document.createElement('p');
+            empty.textContent='Không có tín hiệu';
+            detailBody.replaceChildren(empty);
+        }
+        detail.scrollTop=0;
     });
     function drawBands(){
         bands.replaceChildren();
@@ -1096,14 +1122,14 @@ window.addEventListener('resize',()=>{
 scheduleLayoutUpdate();
 } catch(e) {document.getElementById('error').textContent='Lỗi khởi tạo biểu đồ: '+(e && e.message ? e.message : String(e)); console.error(e);}
 }
-</script></body></html>""".replace("__DATA__", payload)
+</script></body></html>""".replace("CV03_DETAIL_HEIGHT", str(cv03_detail_height)).replace("__DATA__", payload)
     with st.container(key="stocklab_technical_chart"):
         st.html("""
             <style>
                 .st-key-stocklab_technical_chart { container-type: inline-size; }
                 .st-key-stocklab_technical_chart iframe {
                     --stocklab-chart-base-height: 1100px;
-                    height: calc(var(--stocklab-chart-base-height) + var(--stocklab-signal-extra, 0px) + 355px) !important;
+                    height: calc(var(--stocklab-chart-base-height) + var(--stocklab-signal-extra, 0px) + 355px + CV03_DETAIL_HEIGHT) !important;
                 }
                 @container (max-width: 600px) {
                     .st-key-stocklab_technical_chart iframe {
@@ -1112,5 +1138,5 @@ scheduleLayoutUpdate();
                     }
                 }
             </style>
-        """)
-        components.html(html, height=1455, scrolling=False)
+        """.replace("CV03_DETAIL_HEIGHT", f"{cv03_detail_height}px"))
+        components.html(html, height=1455 + cv03_detail_height, scrolling=False)
