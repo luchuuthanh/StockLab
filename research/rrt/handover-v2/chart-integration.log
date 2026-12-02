@@ -1,0 +1,37 @@
+PASS BMP boundaries: inclusive ±1%, N+2 fallback, positive MACD, existing note, no N+3
+PASS ACB: 1300 sessions, 22 onset flags, 1 prefixes
+PASS BID: 1300 sessions, 22 onset flags, 1 prefixes
+NOTES BMP [('2023-12-20', 'Gom tiếp'), ('2024-02-01', 'Gom tiếp')]
+PASS BMP: 1300 sessions, 25 onset flags, 5 prefixes
+NOTES CTG [('2023-12-29', 'Theo dõi vượt đỉnh N+4'), ('2024-01-02', 'Theo dõi vượt đỉnh N+5'), ('2024-01-03', 'Theo dõi vượt đỉnh N+6'), ('2024-02-20', 'Theo dõi vượt đỉnh N+4'), ('2024-02-21', 'Theo dõi vượt đỉnh N+5'), ('2024-02-22', 'Theo dõi vượt đỉnh N+6')]
+PASS CTG: 1300 sessions, 24 onset flags, 10 prefixes
+PASS DCM: 1300 sessions, 19 onset flags, 1 prefixes
+PASS DGC: 1300 sessions, 24 onset flags, 1 prefixes
+PASS FPT: 1300 sessions, 19 onset flags, 1 prefixes
+PASS FTS: 1300 sessions, 22 onset flags, 1 prefixes
+PASS GAS: 1300 sessions, 22 onset flags, 1 prefixes
+PASS GEX: 1300 sessions, 16 onset flags, 1 prefixes
+PASS HCM: 1300 sessions, 22 onset flags, 1 prefixes
+PASS HDB: 1300 sessions, 28 onset flags, 1 prefixes
+PASS HPG: 1300 sessions, 23 onset flags, 1 prefixes
+PASS HSG: 1300 sessions, 18 onset flags, 1 prefixes
+PASS MBB: 1300 sessions, 21 onset flags, 1 prefixes
+PASS MSN: 1300 sessions, 22 onset flags, 1 prefixes
+PASS NKG: 1300 sessions, 18 onset flags, 1 prefixes
+PASS PC1: 1300 sessions, 21 onset flags, 1 prefixes
+PASS PLX: 1300 sessions, 22 onset flags, 1 prefixes
+PASS POW: 1300 sessions, 18 onset flags, 1 prefixes
+PASS PVD: 1300 sessions, 23 onset flags, 1 prefixes
+PASS PVT: 1300 sessions, 20 onset flags, 1 prefixes
+PASS SAB: 1300 sessions, 18 onset flags, 1 prefixes
+PASS SSI: 1300 sessions, 22 onset flags, 1 prefixes
+PASS TCB: 1300 sessions, 21 onset flags, 1 prefixes
+PASS TPB: 1300 sessions, 23 onset flags, 1 prefixes
+EXCLUDED VCB from regression sample
+PASS VCI: 1300 sessions, 20 onset flags, 1 prefixes
+PASS VIB: 1300 sessions, 20 onset flags, 1 prefixes
+PASS VND: 1300 sessions, 17 onset flags, 1 prefixes
+PASS VNM: 1300 sessions, 14 onset flags, 1 prefixes
+PASS VPB: 1300 sessions, 20 onset flags, 1 prefixes
+TOTAL 31 symbols / 40300 sessions / 44 prefixes / 35/36 reference cases
+REFERENCE DIFFERENCE [('HCM', '2026-07-16', '111', '000')]

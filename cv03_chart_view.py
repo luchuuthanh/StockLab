@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 import pandas as pd
+from cv03_annotations import chart_notes
 from cv03_trial_engine import chart_analysis, features
 from lightweight_chart import (
     calculate_stochastic_trial, early_trade_markers, ichimoku_spans,
@@ -75,7 +76,7 @@ def chart_payload(bars, symbol, signal_day):
     f["mom10"], f["mom14"] = f.close.diff(10), f.close.diff(14)
     f["date"] = days
     return dict(symbol=symbol, initial=days.index(signal_day), bars=json.loads(f.to_json(orient="records")),
-                trades=trades, **analysis)
+                trades=trades, notes=chart_notes(symbol, f, analysis), **analysis)
 
 
 def chart_html(bars, symbol, signal_day):

@@ -4,6 +4,7 @@
 *{box-sizing:border-box}body{margin:0;background:#101722;color:#e4eaf2;font:14px system-ui,sans-serif}
 header,nav,footer{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:6px}
 h2{margin:0 auto 0 0;font-size:18px}button,input,select{color:inherit;background:#202e41;border:1px solid #485b70;border-radius:5px;padding:7px;font:inherit}
+button{min-height:44px;touch-action:manipulation} #plot{width:100%}
 button[aria-pressed=true]{background:#175569;border-color:#3ac3bd}#detail{white-space:pre-wrap;margin:4px 8px;line-height:1.5}
 </style>
 <header><h2 id="heading"></h2><label>Bộ mua bán <select id="trade"><option>Bộ 1</option><option>Bộ 2</option><option>Bộ 3</option><option selected>Bộ 4</option><option>Mua bán sớm</option></select></label></header>
@@ -16,6 +17,18 @@ button[aria-pressed=true]{background:#175569;border-color:#3ac3bd}#detail{white-
 const data=__PAYLOAD__;
 const el=id=>document.getElementById(id);
 const days=data.bars.map(r=>r.date);
+const sessionByDay=new Map(days.map((day,index)=>[day,index]));
+const eventsByDay=groupBy(data.events,'time');
+const watchByDay=groupBy(data.watch,'date');
+const notesByDay=groupBy(data.notes,'date');
+function groupBy(items,key){
+    const groups=new Map();
+    for(const item of items){
+        if(!groups.has(item[key]))groups.set(item[key],[]);
+        groups.get(item[key]).push(item);
+    }
+    return groups;
+}
 let cursor=data.initial, span=65, timer=null;
 const labels={bat_dau_gom:'Bắt đầu gom',cho_sma30:'Chờ SMA30',tai_gom:'Tái gom',gom_tich_luy:'Gom tích lũy',canh_bao_song_lon:'Cảnh báo sóng lớn',gom_that_bai:'Gom thất bại',song_duy_tri:'Sóng duy trì',song_dieu_chinh:'Sóng điều chỉnh',canh_bao_vung_ban:'Cảnh báo vùng bán',vung_ban_xac_nhan:'Xác nhận vùng bán',confirmed_wave_end:'Kết thúc sóng',peak2_warning:'Đỉnh 2',continuation_pending:'N+3 chờ xác nhận',continuation:'Xác nhận tiếp diễn',reentry_note:'Canh mua lại SMA30',reentry_end:'Kết thúc ghi chú SMA30'};
 const panels={'Khối lượng':['volume'],'MACD':['hist','macd','signal'],'RSI14':['rsi'],'OBV':['obv','obv30'],'MOM':['mom10','mom14']};
@@ -32,17 +45,18 @@ for(const [host,names] of [['top',overlays],['bottom',panels]]){
 }
 const graph=el('plot');
 function details(day){
-    const bar=data.bars[days.indexOf(day)];
+    const bar=data.bars[sessionByDay.get(day)];
     if(!bar||day>days[cursor])return;
     const lines=[day+' · O '+bar.open+' · H '+bar.high+' · L '+bar.low+' · C '+bar.close];
     if(enabled.has('CV03')){
-        for(const e of data.events.filter(e=>e.time===day)){
+        for(const e of eventsByDay.get(day)||[]){
             const info=Object.entries(e.detail).filter(([k,v])=>['macd','ema7','sma30','rsi','divergence','peak1','threshold','age'].includes(k)&&v!==null&&v!=='');
             lines.push(labels[e.kind]+' · '+info.map(([k,v])=>k+' '+(typeof v==='number'?Number(v.toFixed(3)):v)).join(' · '));
         }
-        for(const r of data.watch.filter(r=>r.date===day)){
+        for(const r of watchByDay.get(day)||[]){
             lines.push('N '+r.N+' · N+'+r.offset+' · HT15 '+(r.support??'chưa xác định')+(r.yellow?' · vùng gom':'')+(r.notes.length?' · '+r.notes.join(' · '):''));
         }
+        for(const note of notesByDay.get(day)||[])lines.push(note.text);
     }
     for(const m of data.trades[el('trade').selectedIndex].filter(m=>m.time===day))lines.push(m.text);
     el('detail').textContent=lines.join('\n');
@@ -53,7 +67,7 @@ function draw(){
     const height=300+bottom.length*100;
     const layout={height:height+50,margin:{l:8,r:52,t:12,b:38},paper_bgcolor:'#101722',plot_bgcolor:'#101722',
         font:{color:'#d8e3ec',size:11},showlegend:false,dragmode:'pan',hovermode:'closest',
-        xaxis:{type:'category',categoryorder:'array',categoryarray:x,range:[Math.max(-0.5,cursor-span+.5),cursor+.5],rangeslider:{visible:false},nticks:5,gridcolor:'#273748'},
+        xaxis:{type:'category',categoryorder:'array',categoryarray:x,range:[Math.max(-0.5,cursor-span+.5),cursor+.5],spikemode:'across',showspikes:true,rangeslider:{visible:false},nticks:5,gridcolor:'#273748'},
         shapes:[],annotations:[],yaxis:{domain:[1-300/height,1],side:'right',gridcolor:'#273748',fixedrange:true}};
     // Limit traces to the displayed history up to this cursor. All panes share the same x-axis.
     const trace=[{type:'candlestick',name:data.symbol,x,open:bars.map(r=>r.open),high:bars.map(r=>r.high),low:bars.map(r=>r.low),close:bars.map(r=>r.close),
@@ -81,20 +95,31 @@ function draw(){
     }
     if(enabled.has('CV03')){
         // Text only for transitions, keeping the single peak flag independent of notes.
-        for(const r of watch.filter(r=>r.notes.length && days.indexOf(r.date)>cursor-span)){
-            layout.annotations.push({x:r.date,y:bars[days.indexOf(r.date)].low,xref:'x',yref:'y',
+        for(const r of watch.filter(r=>r.notes.length && sessionByDay.get(r.date)>cursor-span)){
+            layout.annotations.push({x:r.date,y:bars[sessionByDay.get(r.date)].low,xref:'x',yref:'y',
                 text:'ⓘ',hovertext:r.notes.join(' · '),showarrow:false,yshift:-12,font:{color:'#f6c875'}});
         }
         const visible=watch.filter(r=>r.yellow);
         for(const d of new Set(visible.map(r=>r.date))){
-            const i=days.indexOf(d);
+            const i=sessionByDay.get(d);
             layout.shapes.push({type:'rect',xref:'x',x0:i-.5,x1:i+.5,yref:'y domain',y0:0,y1:1,fillcolor:'rgba(245,200,65,.23)',line:{width:0},layer:'below'});
         }
+        const textByDay=groupBy([
+            ...data.events.filter(e=>['continuation_pending','continuation'].includes(e.kind))
+                .map(e=>({date:e.time,text:e.kind==='continuation_pending'?'N+3 chờ xác nhận':'N+4 xác nhận'})),
+            ...data.notes,
+        ].filter(item=>item.date<=day&&sessionByDay.get(item.date)>cursor-span),'date');
+        for(const [date,items] of textByDay){
+            const text=items.map(item=>item.text).join(' · ');
+            layout.annotations.push({x:date,y:bars[sessionByDay.get(date)].high,xref:'x',yref:'y',
+                text:items[0].text.match(/^N\+\d+|N\+\d+$/)?.[0]||items[0].text,hovertext:text,
+                captureevents:true,showarrow:false,yshift:16+14*(sessionByDay.get(date)%3),font:{color:'#f6c875',size:10}});
+        }
         const peaks=data.events.filter(e=>e.kind==='peak2_warning'&&e.time<=day);
-        trace.push({type:'scatter',mode:'markers',name:'Đỉnh 2',x:peaks.map(e=>e.time),y:peaks.map(e=>bars[days.indexOf(e.time)].high),marker:{symbol:'triangle-down',size:9,color:'#ffd46a'}});
+        trace.push({type:'scatter',mode:'markers',name:'Đỉnh 2',x:peaks.map(e=>e.time),y:peaks.map(e=>bars[sessionByDay.get(e.time)].high),marker:{symbol:'triangle-down',size:9,color:'#ffd46a'}});
     }
     const trades=data.trades[el('trade').selectedIndex].filter(m=>m.time<=day);
-    trace.push({type:'scatter',mode:'markers',name:'Mua bán',x:trades.map(m=>m.time),y:trades.map(m=>bars[days.indexOf(m.time)][m.position==='aboveBar'?'high':'low']),
+    trace.push({type:'scatter',mode:'markers',name:'Mua bán',x:trades.map(m=>m.time),y:trades.map(m=>bars[sessionByDay.get(m.time)][m.position==='aboveBar'?'high':'low']),
         text:trades.map(m=>m.text),marker:{size:7,color:trades.map(m=>m.color),symbol:trades.map(m=>m.shape==='arrowUp'?'triangle-up':m.shape==='arrowDown'?'triangle-down':'diamond')}});
     el('date').value=day;el('back').disabled=cursor===0;el('next').disabled=cursor===days.length-1;
     Plotly.react(graph,trace,layout,{responsive:true,displayModeBar:false,scrollZoom:true});
@@ -110,5 +135,6 @@ el('date').onchange=()=>{stop();const i=days.findIndex(d=>d>el('date').value);cu
 el('zoomIn').onclick=()=>{span=Math.max(8,Math.round(span/1.5));draw();};
 el('zoomOut').onclick=()=>{span=Math.min(days.length,Math.round(span*1.5));draw();};
 el('trade').onchange=draw;el('heading').textContent=data.symbol+' · CV03 · D1';draw();
-graph.on('plotly_click',e=>details(e.points[0].x));
+graph.on('plotly_click',e=>{if(e.points.length)details(e.points[0].x);});
+graph.on('plotly_clickannotation',e=>details(e.annotation.x));
 </script></html>

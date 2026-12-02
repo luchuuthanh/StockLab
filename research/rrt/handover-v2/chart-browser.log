@@ -1,0 +1,3 @@
+PASS CTG Chromium iPhone viewport: date, 5 trade sets, 5 collapsible panels, fixed candle height, zoom, speed, play/pause, touch annotation, causal cutoff
+PASS BMP Chromium: both reference notes, no early note, no JavaScript page errors
+PASS Streamlit local: CV03 scan, open CTG at selected date, embed, return with filter state and existing chart preserved

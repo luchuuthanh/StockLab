@@ -774,6 +774,9 @@ def render_stock_dashboard():
                 st.info("Hai bảng sẽ có dữ liệu sau lượt quét D1 đầu tiên của Bộ tín hiệu mua bán 4.")
 
     with cv03_tab:
+        # Give the five-year CV03 review a year of earlier indicator history.
+        today_cv = vietnam_market_date()
+        cv03_start = (pd.Timestamp(today_cv) - pd.DateOffset(years=6)).date().isoformat()
         from cv03_trial_filter import summarize
         from cv03_trial_engine import chart_events
         universe = sorted({str(x).strip().upper() for x in result["Mã"].dropna() if str(x).strip()})
@@ -783,10 +786,9 @@ def render_stock_dashboard():
         scan = st.session_state.get("cv03_scan")
         if scan is not None:
             if st.button("Quét 10 mã tiếp theo", key="cv03_next", disabled=not scan["remaining"]):
-                today_cv = vietnam_market_date()
                 for symbol in scan["remaining"][:10]:
                     try:
-                        raw, source = fetch_chart_quotes(symbol, (today_cv-timedelta(days=1095)).isoformat(), today_cv.isoformat())
+                        raw, source = fetch_chart_quotes(symbol, cv03_start, today_cv.isoformat())
                         clean, warning = sanitize_daily_chart_bars(raw)
                         clean = clean.dropna(subset=["date","open","high","low","close","volume"]).sort_values("date")
                         scan["rows"].extend(summarize(symbol, clean, chart_events(clean, symbol)))
@@ -861,8 +863,7 @@ def render_stock_dashboard():
                     import streamlit.components.v1 as components
                     target, signal_day = opened
                     try:
-                        today_cv = vietnam_market_date()
-                        raw, source = fetch_chart_quotes(target, (today_cv-timedelta(days=1095)).isoformat(), today_cv.isoformat())
+                        raw, source = fetch_chart_quotes(target, cv03_start, today_cv.isoformat())
                         daily, warning = sanitize_daily_chart_bars(raw)
                         daily = daily.dropna(subset=["date","open","high","low","close","volume"])
                         components.html(chart_html(daily, target, signal_day), height=1180, scrolling=True)
