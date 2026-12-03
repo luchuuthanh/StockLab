@@ -254,6 +254,25 @@ def early_trade_markers(chart, stochastic, set_four_events):
     return markers
 
 
+def topbot_score(df, n=20, atr_len=14, w_pos=0.4, w_ext=0.3, w_wick=0.2, w_vol=0.1):
+    """TOPBOT-V01, sao y nguyên Engine (topbot_qa.py). Chỉ để hiển thị vùng quá mua / quá bán, không phải tín hiệu."""
+    import numpy as np
+    d = df.rename(columns=str.lower)
+    d = d[d["volume"] > 0]
+    h, l, c, o, v = d["high"], d["low"], d["close"], d["open"], d["volume"]
+    pc = c.shift()
+    tr = pd.concat([h - l, (h - pc).abs(), (l - pc).abs()], axis=1).max(axis=1)
+    atr = tr.ewm(alpha=1 / atr_len, adjust=False, min_periods=atr_len).mean().replace(0, np.nan)
+    hh, ll = h.rolling(n).max(), l.rolling(n).min()
+    pos = 2 * (c - ll) / (hh - ll).replace(0, np.nan) - 1
+    ext = ((c - c.ewm(span=n, adjust=False).mean()) / atr / 3).clip(-1, 1)
+    rng = (h - l).replace(0, np.nan)
+    wick = (((h - np.maximum(c, o)) - (np.minimum(c, o) - l)) / rng).rolling(3, min_periods=1).mean()
+    vr = (v / v.rolling(n).mean().replace(0, np.nan)).clip(0, 3) / 3
+    score = 100 * (w_pos * pos + w_ext * ext + w_wick * wick + w_vol * vr * np.sign(ext))
+    return score.clip(-100, 100).rename("topbot")
+
+
 def render_lightweight_chart(chart: pd.DataFrame, symbol: str, timeframe: str = "1D", *, cv03=None) -> None:
     """Render interactive candles with touch navigation, volume and selectable overlays."""
     cv03_detail_height = 88 if cv03 else 0
@@ -285,6 +304,7 @@ def render_lightweight_chart(chart: pd.DataFrame, symbol: str, timeframe: str = 
         "lower": ichipoints(bb_middle - bb_width),
     }
     chart = ordered.copy()
+    chart["TOPBOT"] = topbot_score(chart)
     def points(column):
         return [{"time": d.strftime("%Y-%m-%d"), "value": round(float(v), 6)}
                 for d, v in zip(chart["date"], chart[column]) if pd.notna(v)]
@@ -314,7 +334,7 @@ def render_lightweight_chart(chart: pd.DataFrame, symbol: str, timeframe: str = 
     )
     payload = json.dumps({"cv03": cv03, "candles": candles, "volume": volume, "volumeSma10": volume_sma10,
                           "overlays": {k: points(k) for k in ("EMA7", "SMA20", "EMA20", "EMA50", "EMA100")},
-                          "rsi": points("RSI14"), "macd": points("MACD"), "mom": points("MOM10"),
+                          "rsi": points("RSI14"), "macd": points("MACD"), "mom": points("MOM10"), "topbot": points("TOPBOT"),
                           "signal": points("MACD_SIGNAL"), "hist": points("MACD_HIST"),
                           "symbol": symbol, "barUnit": "phiên" if timeframe == "1D" else "nến",
                           "ichimoku": ichimoku, "bollinger": bollinger,
@@ -786,15 +806,25 @@ function createIndicatorPane(id, sectionId, titleId){
     });
     const mom=osc.addLineSeries({color:'#69c6f0',lineWidth:2,priceLineVisible:false,visible:false});
     mom.setData(data.mom);
+    const tbZone=osc.addHistogramSeries({priceLineVisible:false,lastValueVisible:false,visible:false});
+    tbZone.setData(data.topbot.map(p=>p.value>=60?{time:p.time,value:p.value,color:'#ff606855'}
+        :p.value<=-60?{time:p.time,value:p.value,color:'#32d98155'}:{time:p.time}));
+    const tb=osc.addLineSeries({color:'#c8d2df',lineWidth:2,priceLineVisible:false,visible:false});
+    tb.setData(data.topbot.map(p=>({...p,color:p.value>=60?'#ff6068':p.value<=-60?'#32d981':'#c8d2df'})));
+    const tbUp=osc.addLineSeries({color:'#ff6068',lineWidth:1,lineStyle:2,priceLineVisible:false,lastValueVisible:false,visible:false});
+    const tbDown=osc.addLineSeries({color:'#32d981',lineWidth:1,lineStyle:2,priceLineVisible:false,lastValueVisible:false,visible:false});
+    tbUp.setData(data.topbot.map(p=>({time:p.time,value:60})));
+    tbDown.setData(data.topbot.map(p=>({time:p.time,value:-60})));
     const heikinAshi=osc.addCandlestickSeries({...candleStyle,priceLineVisible:false,visible:false});
     heikinAshi.setData(heikinAshiBars);
     const modes={RSI:[rsi,rsi30,rsi70,rsiShortLine,rsiLongLine],MACD:[macd,signal,hist],MOM:[mom],
+        TOPBOT:[tbZone,tb,tbUp,tbDown],
         [stochasticMode]:[stochasticBars,...stochasticLines.map(([,series])=>series)],
         [heikinAshiMode]:[heikinAshi]};
     const candleFocusSeries=new Set([stochasticBars,...stochasticLines
         .filter(([name])=>name==='Biên trên'||name==='Biên dưới').map(([,series])=>series)]);
     const display={RSI:[['RSI',rsi]],MACD:[['MACD',macd],['Signal',signal],['Histogram',hist]],
-        MOM:[['MOM',mom]],[stochasticMode]:stochasticLines};
+        MOM:[['MOM',mom]],TOPBOT:[['TOPBOT',tb]],[stochasticMode]:stochasticLines};
     return {id,root,title,section,chart:osc,modes,display,stochasticLines,stochasticBars,candleFocusSeries,
         priceOverlays:createPriceOverlays(osc)};
 }
@@ -890,6 +920,10 @@ function renderIndicators(){
                 +'<b style="color:'+rsiShortColor+'">▲</b> ngắn '
                 +'<b style="color:'+rsiLongColor+'">▲</b> dài '
                 +'<b style="color:'+rsiLongColor+';font-size:14px">▲</b> cả hai</span>');
+            if(mode==='TOPBOT')pane.title.insertAdjacentHTML('beforeend',
+                ' <span style="font-weight:400;font-size:11px;color:#9fb0c4">'
+                +'<b style="color:#ff6068">■</b> quá mua ≥ +60 '
+                +'<b style="color:#32d981">■</b> quá bán ≤ −60 · chỉ mô tả</span>');
             syncSignalLineControls(pane,mode);
             if(stochasticActive){
                 if(i===firstSignalPane)pane.title.parentElement.appendChild(candleFocus);
@@ -996,7 +1030,7 @@ const volumeAverageByDate=indexByDate(data.volumeSma10);
 const valueSeries=Object.fromEntries(Object.entries({
     ...data.overlays,...data.ichimoku,
     'BB trên':data.bollinger.upper,'BB giữa':data.bollinger.middle,'BB dưới':data.bollinger.lower,
-    RSI:data.rsi,MACD:data.macd,Signal:data.signal,Histogram:data.hist,MOM:data.mom,...data.stochastic
+    RSI:data.rsi,MACD:data.macd,Signal:data.signal,Histogram:data.hist,MOM:data.mom,TOPBOT:data.topbot,...data.stochastic
 }).map(([name,points])=>[name,indexByDate(points)]));
 function overlayValues(overlays){
     const {BB,[ichimokuLabel]:ichimoku,...averages}=overlays;
