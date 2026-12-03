@@ -1,0 +1,36 @@
+name: topbot-qa03-frozen
+on:
+  push:
+    branches: [research/topbot-v01]
+    paths: ["qa03/manifest.json", "qa03/verify_frozen.py", ".github/workflows/topbot-qa03-frozen.yml"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: mkdir -p qa03/out qa03/data_raw
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 15695718843
+          run-id: 47058417062
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: qa03/data_raw
+      - run: find qa03/data_raw -type f | tee qa03/out/artifact_files.txt
+      - run: python -u qa03/verify_frozen.py 2>&1 | tee qa03/out/verify_log.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa03-frozen-verification
+          path: |
+            qa03/out/
+            qa03/manifest.json
+          retention-days: 3
