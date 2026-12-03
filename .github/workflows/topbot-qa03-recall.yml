@@ -1,0 +1,41 @@
+name: topbot-qa03-recall
+on:
+  push:
+    branches: [research/topbot-v01]
+    paths:
+      - ".github/workflows/topbot-qa03-recall.yml"
+      - "qa03/baseline_recall.py"
+permissions:
+  contents: read
+  actions: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install pandas numpy scipy
+      - run: mkdir -p qa03/out qa03/data_raw
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 15695718843
+          run-id: 47058417062
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: qa03/data_raw
+      - run: python -u qa03/verify_frozen.py 2>&1 | tee qa03/out/verify_log.txt
+      - run: sha256sum qa03/topbot_qa.py qa03/run_qa03.py qa03/baseline_recall.py | tee qa03/out/code_sha256.txt
+      - run: |
+          cat qa03/out/code_sha256.txt > qa03/out/recall_log.txt
+          python -u qa03/baseline_recall.py 2>&1 | tee -a qa03/out/recall_log.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa03-recall
+          path: qa03/out/
+          retention-days: 3
+          if-no-files-found: warn
