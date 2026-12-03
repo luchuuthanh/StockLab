@@ -1,0 +1,8 @@
+{
+  "data_artifact_id": "15695718843",
+  "tickers": "FPT,GAS,HPG",
+  "exclude": "VCB",
+  "holdout_start": "2026-01-01",
+  "ma_list": "30",
+  "note": "THAM DO tren 3 ma da dung 2026 trong V01.1: khong phai bang chung ngoai mau. Bang chung that can chay tren ma moi."
+}

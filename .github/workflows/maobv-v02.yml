@@ -1,0 +1,55 @@
+name: MAOBV-V02 research
+
+# Chi doc du lieu, chi ghi artifact. Khong push, khong dung main.
+# Tu chay khi commit len nhanh research/maobv-v02. Tham so lay tu maobv_v02_config.json.
+on:
+  push:
+    branches: [research/maobv-v02]
+    paths:
+      - maobv_pullback_v02.py
+      - maobv_research.py
+      - maobv_v02_config.json
+      - .github/workflows/maobv-v02.yml
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Chan chay tren main
+        run: |
+          if [ "${{ github.ref_name }}" = "main" ]; then
+            echo "Khong chay tren main. Dung nhanh research/maobv-v02."; exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cai pandas, numpy
+        run: pip install pandas numpy
+
+      - name: Tai du lieu dong bang
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ART=$(python3 -c "import json;print(json.load(open('maobv_v02_config.json'))['data_artifact_id'])")
+          mkdir -p data_raw data
+          gh api "repos/${{ github.repository }}/actions/artifacts/${ART}/zip" > data_raw/art.zip
+          unzip -q data_raw/art.zip -d data
+          echo "Artifact du lieu: ${ART}"; find data -type f | head -50
+
+      - name: Chay nghien cuu V02
+        run: |
+          python maobv_pullback_v02.py --data-dir data --out-dir results --config maobv_v02_config.json 2>&1 | tee results_run.log
+          cp results_run.log results/run.log
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: maobv-v02-results
+          path: results/
