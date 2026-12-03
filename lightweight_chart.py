@@ -347,7 +347,7 @@ def render_lightweight_chart(chart: pd.DataFrame, symbol: str, timeframe: str = 
                           "stochasticMarkers": stochastic_trade_markers(stochastic, dates)}, ensure_ascii=True).replace("</", "<\\/")
     html = """<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <style>html,body{margin:0;background:#101722;color:#e4eaf2;font:13px system-ui,sans-serif}
-#toolbar{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:8px;white-space:nowrap}
+#toolbar,#indicator-toolbar{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:8px;white-space:nowrap}
 .indicator-header{display:flex;align-items:center;justify-content:space-between;gap:8px;height:36px;padding:0 8px;background:#172233}
 .indicator-header h2{margin:0;font-size:13px}
 #candle-focus{padding:5px 9px}
@@ -380,6 +380,7 @@ button.active{background:#186b7c;border-color:#32c7c5}#status{padding:4px 10px;m
 <section id="indicator-1" aria-labelledby="indicator-title-1"><div class="indicator-header"><h2 id="indicator-title-1"></h2><button id="candle-focus" type="button" aria-pressed="false" hidden>Chỉ xem nến</button></div><div class="indicator-chart" id="osc"></div></section>
 <section id="indicator-2" aria-labelledby="indicator-title-2" hidden><div class="indicator-header"><h2 id="indicator-title-2"></h2></div><div class="indicator-chart" id="osc-2"></div></section>
 <section id="indicator-3" aria-labelledby="indicator-title-3" hidden><div class="indicator-header"><h2 id="indicator-title-3"></h2></div><div class="indicator-chart" id="osc-3"></div></section>
+<div id="indicator-toolbar" aria-label="Chọn chỉ báo cho các khung dưới"></div>
 <section id="trade-history" aria-labelledby="trade-history-title">
 <h2 id="trade-history-title">Phân tích tín hiệu mua bán</h2>
 <label>Bộ chỉ báo <select id="trade-set"><option value="0">Bộ 1</option><option value="1">Bộ 2</option><option value="2">Bộ 3</option><option value="3" selected>Bộ 4</option><option value="4">Mua bán sớm</option></select></label>
@@ -894,7 +895,8 @@ function resizeChartPanes(){
     const paneCount=selectedModes.length;
     const tallCount=paneCount>1?selectedModes.filter(mode=>tallIndicatorModes.has(mode)).length:0;
     // Khung thứ 3 trở đi: nới khung trang thêm một khung + tiêu đề, giữ nguyên chiều cao giá/khối lượng.
-    const extraHeight=chartFrame?indicator*tallCount+Math.max(0,paneCount-2)*(indicator+header):0;
+    const bottomBar=document.getElementById('indicator-toolbar').offsetHeight;
+    const extraHeight=chartFrame?indicator*tallCount+Math.max(0,paneCount-2)*(indicator+header)+bottomBar:0;
     if(extraHeight!==signalExtraHeight){
         signalExtraHeight=extraHeight;
         chartFrame.style.setProperty('--stocklab-signal-extra', extraHeight+'px');
@@ -1011,6 +1013,7 @@ for(const name of Object.keys(priceOverlays)){
     updateButton();
     toolbar.appendChild(button);
 }
+const indicatorToolbar=document.getElementById('indicator-toolbar');
 const indicatorNames=Object.keys(indicatorPanes[0].modes).flatMap(name=>
     name===stochasticMode?[name,filteredStochasticMode,thirdStochasticMode,fourthStochasticMode,earlyTradeMode]:[name]);
 for(const name of indicatorNames){
@@ -1019,7 +1022,7 @@ for(const name of indicatorNames){
     button.textContent=name;
     button.onclick=()=>toggleMode(name);
     buttons.set(name,button);
-    toolbar.appendChild(button);
+    indicatorToolbar.appendChild(button);
 }
 const panes=[['price',price],['volume',vol],...indicatorPanes.map(({id,chart})=>[id,chart])];
 // Every pane needs identical logical indexes, including Ichimoku projection dates.
@@ -1102,6 +1105,7 @@ for(const [,chart] of panes){
     chart.subscribeCrosshairMove(selectSession);
 }
 toolbar.addEventListener('click',scheduleLayoutUpdate);
+indicatorToolbar.addEventListener('click',scheduleLayoutUpdate);
 function equalRange(a,b){
     return a&&b&&Math.abs(a.from-b.from)<1e-6&&Math.abs(a.to-b.to)<1e-6;
 }
