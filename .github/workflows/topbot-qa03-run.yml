@@ -1,0 +1,55 @@
+name: topbot-qa03-run
+on:
+  push:
+    branches: [research/topbot-v01]
+    paths:
+      - ".github/workflows/topbot-qa03-run.yml"
+      - "qa03/topbot_qa.py"
+      - "qa03/run_qa03.py"
+      - "qa03/test_holdout_leak.py"
+permissions:
+  contents: read
+  actions: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install pandas numpy scipy
+      - run: mkdir -p qa03/out qa03/holdout qa03/data_raw
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 15695718843
+          run-id: 47058417062
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: qa03/data_raw
+      - run: find qa03/data_raw -type f | tee qa03/out/artifact_files.txt
+      - run: python -u qa03/verify_frozen.py 2>&1 | tee qa03/out/verify_log.txt
+      - run: sha256sum qa03/topbot_qa.py qa03/run_qa03.py qa03/test_holdout_leak.py | tee qa03/out/code_sha256.txt
+      - run: |
+          python -u qa03/test_holdout_leak.py 2>&1 | tee qa03/out/leak_test_log.txt
+          grep -q "giống hệt khi đổi 2026: True" qa03/out/leak_test_log.txt
+          grep -q "lọt vào out/: 0" qa03/out/leak_test_log.txt
+      - run: |
+          cat qa03/out/code_sha256.txt > qa03/out/run_log.txt
+          python -u qa03/run_qa03.py 2>&1 | tee -a qa03/out/run_log.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa03-selection-and-logs
+          path: qa03/out/
+          retention-days: 3
+          if-no-files-found: warn
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa03-holdout-2026
+          path: qa03/holdout/
+          retention-days: 3
+          if-no-files-found: ignore
