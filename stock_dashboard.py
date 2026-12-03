@@ -919,7 +919,7 @@ def render_stock_dashboard():
             format_func=history_label,
             key="stocklab_chart_days",
         )
-        timeframe_labels = {"1D": "D1", "2D": "D2", "3D": "D3", "1W": "Tuần", "1M": "Tháng"}
+        timeframe_labels = {"1D": "Ngày", "2D": "2 ngày", "3D": "3 ngày", "1W": "Tuần", "1M": "Tháng"}
         timeframe = st.radio(
             "Khung nến biểu đồ", list(timeframe_labels), format_func=timeframe_labels.__getitem__,
             horizontal=True, key="stocklab_chart_timeframe",

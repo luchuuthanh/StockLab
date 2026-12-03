@@ -75,14 +75,14 @@ button.active{background:#186b7c;border-color:#32c7c5}
 <div id="tools"><button id="ma" class="active">EMA7 / SMA20 / EMA100</button><button id="bb">BB</button><button id="notes" class="active">Chú thích</button></div>
 <div class="header" id="title0"></div><div id="pane0" class="pane"></div>
 <div class="header" id="title1"></div><div id="pane1" class="pane"></div>
-<div id="hint">Vuốt ngang hoặc chụm hai ngón để thay đổi cả hai biểu đồ · Chạm nến để xem cùng ngày</div><div id="error"></div>
+<div id="hint">Vuốt ngang hoặc chụm hai ngón để thay đổi cả hai biểu đồ · Chạm nến để xem cùng ngày</div><div id="error"></div><p style="margin:6px 8px;font-size:11px;color:#7f8ea3">Biểu đồ: <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:#7f8ea3">TradingView Lightweight Charts</a></p>
 <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script>
 const data=__DATA__;
 if(!window.LightweightCharts){document.getElementById('error').textContent='Không tải được thư viện biểu đồ.';}
 else {try {
 const L=window.LightweightCharts;
-const base={layout:{background:{type:'solid',color:'#101722'},textColor:'#c8d2df'},
+const base={layout:{background:{type:'solid',color:'#101722'},textColor:'#c8d2df',attributionLogo:false},
 grid:{vertLines:{color:'#1b2736'},horzLines:{color:'#1b2736'}},
 rightPriceScale:{borderColor:'#35465a',minimumWidth:76},
 timeScale:{borderColor:'#35465a',timeVisible:false},

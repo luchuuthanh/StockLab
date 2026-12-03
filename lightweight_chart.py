@@ -366,6 +366,7 @@ button.active{background:#186b7c;border-color:#32c7c5}#status{padding:4px 10px;m
 <p>Giá đóng cửa tại tín hiệu. Lợi nhuận chưa tính phí. <strong id="trade-total" aria-live="polite"></strong></p>
 <div id="trade-rows-scroll" tabindex="0"><table><thead><tr><th>Loại</th><th>Ngày mua</th><th>Giá mua</th><th>Ngày bán</th><th>Giá bán</th><th>% lợi nhuận</th><th>Trạng thái</th></tr></thead><tbody id="trade-rows"></tbody></table></div>
 </section>
+<p style="margin:6px 8px;font-size:11px;color:#7f8ea3">Biểu đồ: <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:#7f8ea3">TradingView Lightweight Charts</a></p>
 <div id="error"></div>
 <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script>
@@ -390,7 +391,7 @@ function chartSizes(){
     const volume=Math.round(plotHeight*0.11);
     return {price,volume,indicator:Math.floor((plotHeight-price-volume)/2),header};
 }
-const base={crosshair:{vertLine:{visible:false,labelVisible:false},horzLine:{visible:true,labelVisible:true}},layout:{background:{type:'solid',color:'#101722'},textColor:'#c8d2df'},grid:{vertLines:{color:'#1b2736'},horzLines:{color:'#1b2736'}},rightPriceScale:{borderColor:'#35465a',minimumWidth:baseAxisWidth},timeScale:{borderColor:'#35465a',timeVisible:false},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true}};
+const base={crosshair:{vertLine:{visible:false,labelVisible:false},horzLine:{visible:true,labelVisible:true}},layout:{background:{type:'solid',color:'#101722'},textColor:'#c8d2df',attributionLogo:false},grid:{vertLines:{color:'#1b2736'},horzLines:{color:'#1b2736'}},rightPriceScale:{borderColor:'#35465a',minimumWidth:baseAxisWidth},timeScale:{borderColor:'#35465a',timeVisible:false},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true}};
 const price=L.createChart(document.getElementById('price'),{...base,width:Math.max(320,document.getElementById('price').clientWidth),height:chartSizes().price});
 const candleStyle={upColor:'#26a69a',downColor:'#ef5350',wickUpColor:'#26a69a',wickDownColor:'#ef5350',borderVisible:false};
 const candle=price.addCandlestickSeries(candleStyle);
@@ -742,8 +743,7 @@ function rsiBreakMarkers(shortTimes,longTimes){
         const both=shortSet.has(time)&&longSet.has(time);
         const long=longSet.has(time);
         return {time,position:'aboveBar',shape:'arrowUp',
-            color:long?rsiLongColor:rsiShortColor,
-            text:both?'Break RSI cả hai':long?'Break RSI dài':'Break RSI ngắn'};
+            color:long?rsiLongColor:rsiShortColor,size:both?2:1,text:''};
     });
 }
 const rsiPeaks=findRsiPeaks(data.rsi);
@@ -885,6 +885,11 @@ function renderIndicators(){
             const stochasticActive=signalMarkers.has(mode);
             const seriesMode=stochasticActive?stochasticMode:mode;
             pane.title.textContent=mode;
+            if(mode==='RSI')pane.title.insertAdjacentHTML('beforeend',
+                ' <span style="font-weight:400;font-size:11px;color:#9fb0c4">Break: '
+                +'<b style="color:'+rsiShortColor+'">▲</b> ngắn '
+                +'<b style="color:'+rsiLongColor+'">▲</b> dài '
+                +'<b style="color:'+rsiLongColor+';font-size:14px">▲</b> cả hai</span>');
             syncSignalLineControls(pane,mode);
             if(stochasticActive){
                 if(i===firstSignalPane)pane.title.parentElement.appendChild(candleFocus);
