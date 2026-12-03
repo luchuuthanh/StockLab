@@ -1,0 +1,32 @@
+name: topbot-qa03-alt
+on:
+  push:
+    branches: [research/topbot-v01]
+    paths: [".github/workflows/topbot-qa03-alt.yml", "qa03/fetch_alt.py"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: mkdir -p qa03/data_alt qa03/out
+      - run: pip install vnstock 2>&1 | tee qa03/out/install_alt.txt
+      - run: python -u qa03/fetch_alt.py 2>&1 | tee qa03/out/fetch_alt.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa03-alt
+          path: |
+            qa03/data_alt/
+            qa03/out/
+          retention-days: 3
