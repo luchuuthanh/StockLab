@@ -1,0 +1,30 @@
+name: topbot-qa03-data-probe
+on:
+  push:
+    branches: [research/topbot-v01]
+    paths: [".github/workflows/topbot-qa03-probe.yml", "qa03/fetch_data.py"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: mkdir -p qa03/out qa03/data
+      - run: pip install pandas requests lxml streamlit beautifulsoup4
+      - run: python -u qa03/fetch_data.py 2>&1 | tee qa03/out/fetch_log.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa03-data-probe
+          path: qa03/
+          retention-days: 3
