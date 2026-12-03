@@ -1,0 +1,73 @@
+name: MAOBV-V01 research
+
+# Chi doc du lieu, chi ghi artifact. Khong push, khong dung main.
+# Chay tu dong khi commit len nhanh research/maobv-v01 (khong can workflow_dispatch,
+# vi nut Run workflow chi hien khi file nam o nhanh mac dinh, ma ta khong dong vao main).
+on:
+  push:
+    branches: [research/maobv-v01]
+    paths:
+      - maobv_research.py
+      - .github/workflows/maobv-research.yml
+  workflow_dispatch:
+    inputs:
+      data_artifact_id:
+        description: "ID artifact du lieu da dong bang (CV03B/TB-QA03)"
+        required: true
+        default: "15695718843"
+      tickers:
+        description: "Danh sach ma, de trong = tat ca"
+        required: false
+        default: "FPT,GAS,HPG"
+      exclude:
+        description: "Ma loai tru"
+        required: false
+        default: "VCB"
+      holdout_start:
+        description: "Ngay bat dau giai doan kiem tra ngoai mau"
+        required: false
+        default: "2026-01-01"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Chan chay tren main
+        run: |
+          if [ "${{ github.ref_name }}" = "main" ]; then
+            echo "Khong chay tren main. Dung nhanh research/maobv-v01."; exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cai pandas, numpy
+        run: pip install pandas numpy
+
+      - name: Tai du lieu dong bang
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p data_raw data
+          gh api "repos/${{ github.repository }}/actions/artifacts/${{ inputs.data_artifact_id || '15695718843' }}/zip" > data_raw/art.zip
+          unzip -q data_raw/art.zip -d data
+          echo "Cac file du lieu:"; find data -type f | head -50
+
+      - name: Chay nghien cuu
+        run: |
+          python maobv_research.py --data-dir data --out-dir results \
+            --tickers "${{ inputs.tickers || 'FPT,GAS,HPG' }}" --exclude "${{ inputs.exclude || 'VCB' }}" \
+            --holdout-start "${{ inputs.holdout_start || '2026-01-01' }}" 2>&1 | tee results_run.log
+          mkdir -p results && cp results_run.log results/run.log
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: maobv-v01-results
+          path: results/
