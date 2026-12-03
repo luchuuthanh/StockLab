@@ -1,0 +1,25 @@
+{
+  "run_id_du_lieu": "47058417062",
+  "artifact_id": "15695718843",
+  "nguon": "Cophieu68",
+  "pham_vi": "02/12/2021 - 02/12/2026, D1",
+  "so_phien_moi_ma": 1243,
+  "sha256": {
+    "FPT": "97e63b386aac708a31d2b8971d2c72f705f2c23c893c5e8c7a2b0ff67873b40e",
+    "GAS": "940a99ca1103e376a96998f948e45ba8f781836873bca7f243b1e4caa55aad43",
+    "HPG": "f8543ac73eede7ac49c9b3cd214a12b7706b45df35c79d096e29b1528ad2e12a"
+  },
+  "da_kiem_tra": [
+    "Tập ngày giống nhau giữa ba mã theo báo cáo trước; không chứng minh lịch đầy đủ",
+    "OHLCV hợp lệ theo báo cáo trước",
+    "Không thấy biến động lớn hơn 7,02% theo báo cáo trước; không chứng minh giá điều chỉnh",
+    "10/04/2025: giữ nguyên nến High=Low, phù hợp phiên tăng trần toàn thị trường"
+  ],
+  "han_che": [
+    "Chưa xác nhận giá điều chỉnh với nguồn thứ hai",
+    "Cổ tức tiền mặt nhỏ có thể không phát hiện",
+    "Chưa đối chiếu lịch sự kiện quyền",
+    "Nến khóa trần/sàn có thể không giao dịch được; không thay đổi công thức bóng nến"
+  ],
+  "pham_vi_ket_luan": "Kiểm tra quy trình và hiệu quả sơ bộ, không kết luận công thức đạt hay không đạt"
+}
