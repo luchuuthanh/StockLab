@@ -379,6 +379,7 @@ button.active{background:#186b7c;border-color:#32c7c5}#status{padding:4px 10px;m
 <div id="price"></div><div id="volume"></div>
 <section id="indicator-1" aria-labelledby="indicator-title-1"><div class="indicator-header"><h2 id="indicator-title-1"></h2><button id="candle-focus" type="button" aria-pressed="false" hidden>Chỉ xem nến</button></div><div class="indicator-chart" id="osc"></div></section>
 <section id="indicator-2" aria-labelledby="indicator-title-2" hidden><div class="indicator-header"><h2 id="indicator-title-2"></h2></div><div class="indicator-chart" id="osc-2"></div></section>
+<section id="indicator-3" aria-labelledby="indicator-title-3" hidden><div class="indicator-header"><h2 id="indicator-title-3"></h2></div><div class="indicator-chart" id="osc-3"></div></section>
 <section id="trade-history" aria-labelledby="trade-history-title">
 <h2 id="trade-history-title">Phân tích tín hiệu mua bán</h2>
 <label>Bộ chỉ báo <select id="trade-set"><option value="0">Bộ 1</option><option value="1">Bộ 2</option><option value="2">Bộ 3</option><option value="3" selected>Bộ 4</option><option value="4">Mua bán sớm</option></select></label>
@@ -830,9 +831,10 @@ function createIndicatorPane(id, sectionId, titleId){
 }
 const indicatorPanes=[
     createIndicatorPane('osc','indicator-1','indicator-title-1'),
-    createIndicatorPane('osc-2','indicator-2','indicator-title-2')
+    createIndicatorPane('osc-2','indicator-2','indicator-title-2'),
+    createIndicatorPane('osc-3','indicator-3','indicator-title-3')
 ];
-const selectedModes=['RSI','MACD'];
+const selectedModes=['RSI','MACD','TOPBOT'];
 const signalLineNames=['%K thô','EMA 3','EMA 3 lần hai','EMA 9','EMA 4','EMA 8'];
 const enabledSignalLines=new Set(['%K thô','EMA 3','EMA 3 lần hai','EMA 9']);
 const earlySignalLines=new Set(['EMA 4','EMA 8']);
@@ -889,13 +891,15 @@ function resizeChartPanes(){
     };
     resize(document.getElementById('price'),price,priceHeight,!compactScreen.matches);
     resize(document.getElementById('volume'),vol,volumeHeight,false);
-    const tallCount=lastIndicator===1?selectedModes.filter(mode=>tallIndicatorModes.has(mode)).length:0;
-    const extraHeight=chartFrame?indicator*tallCount:0;
+    const paneCount=selectedModes.length;
+    const tallCount=paneCount>1?selectedModes.filter(mode=>tallIndicatorModes.has(mode)).length:0;
+    // Khung thứ 3 trở đi: nới khung trang thêm một khung + tiêu đề, giữ nguyên chiều cao giá/khối lượng.
+    const extraHeight=chartFrame?indicator*tallCount+Math.max(0,paneCount-2)*(indicator+header):0;
     if(extraHeight!==signalExtraHeight){
         signalExtraHeight=extraHeight;
         chartFrame.style.setProperty('--stocklab-signal-extra', extraHeight+'px');
     }
-    const indicatorHeight=chartFrame?indicator:Math.floor(indicator*2/(2+tallCount));
+    const indicatorHeight=chartFrame?indicator:Math.floor(indicator*2/(Math.max(2,paneCount)+tallCount));
     indicatorPanes.slice(0,selectedModes.length).forEach((pane,i)=>{
         const height=lastIndicator===0?indicator*2+header:
             indicatorHeight*(tallIndicatorModes.has(selectedModes[i])?2:1);
@@ -962,8 +966,8 @@ function toggleMode(name){
     if(index!==-1){
         if(selectedModes.length===1)return;
         selectedModes.splice(index,1);
-    } else if(selectedModes.length===2){
-        selectedModes[1]=name;
+    } else if(selectedModes.length===3){
+        selectedModes[2]=name;
     } else {
         selectedModes.push(name);
     }
