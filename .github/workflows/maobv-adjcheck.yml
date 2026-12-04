@@ -1,0 +1,47 @@
+name: MAOBV-ADJ-CHECK
+
+# Chi doc du lieu, chi ghi artifact. Khong push, khong dung main.
+# Tu chay khi commit len nhanh research/maobv-adj01.
+on:
+  push:
+    branches: [research/maobv-adj01]
+    paths:
+      - maobv_adjcheck.py
+      - maobv_research.py
+      - maobv_adjcheck_config.json
+      - data/CV03-original-15351332900.zip
+      - .github/workflows/maobv-adjcheck.yml
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Chan chay tren main
+        run: |
+          if [ "${{ github.ref_name }}" = "main" ]; then echo "Khong chay tren main."; exit 1; fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pandas numpy
+      - name: Kiem tra hash ZIP
+        run: |
+          echo "8197fb8d53ec3e7353d7b835935686dd40f3cf835cbdc7c4f55f58995ba9db9a  data/CV03-original-15351332900.zip" | sha256sum -c -
+      - name: Thu DNS/mang (khong lam fail)
+        continue-on-error: true
+        run: |
+          for h in finfo-api.vndirect.com.vn dchart-api.vndirect.com.vn; do
+            echo "== $h"; getent hosts $h || echo "DNS FAIL"; curl -sS -m 20 -o /dev/null -w "%{http_code}\n" "https://$h/" || true
+          done
+      - name: Chay doi chieu
+        run: |
+          python maobv_adjcheck.py --config maobv_adjcheck_config.json --out-dir results 2>&1 | tee run.log
+          cp run.log results/run.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maobv-adjcheck-results
+          path: results/
