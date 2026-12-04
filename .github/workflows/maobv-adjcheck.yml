@@ -38,11 +38,17 @@ jobs:
           done
           echo "== finfo mau"; curl -sS -m 30 "https://finfo-api.vndirect.com.vn/v4/stock_prices?sort=date&q=code:FPT~date:gte:2023-11-01~date:lte:2023-11-10&size=5" | head -c 600 || true
           echo; echo "== dchart mau"; curl -sS -m 30 "https://dchart-api.vndirect.com.vn/dchart/history?symbol=FPT&resolution=D&from=1698800000&to=1699600000" | head -c 600 || true
-      - name: Chay doi chieu
+      - name: Chay doi chieu - file RAW
         shell: bash
         run: |
-          python maobv_adjcheck.py --config maobv_adjcheck_config.json --out-dir results 2>&1 | tee run.log
-          cp run.log results/run.log
+          python maobv_adjcheck.py --config maobv_adjcheck_config.json --out-dir results/raw --suffix=-raw.csv --label=RAW 2>&1 | tee run_raw.log
+      - name: Chay doi chieu - file CLEAN-PROVISIONAL
+        shell: bash
+        run: |
+          python maobv_adjcheck.py --config maobv_adjcheck_config.json --out-dir results/clean --suffix=-clean-provisional.csv --label=CLEAN_PROVISIONAL 2>&1 | tee run_clean.log
+      - name: Gom log
+        if: always()
+        run: mkdir -p results && cp run_*.log results/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
