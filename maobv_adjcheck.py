@@ -69,9 +69,10 @@ def fetch_dchart(tkr, d0, d1, probe):
         return None
 
 def snap_scale(m):
-    for s in (1.0, 1000.0, 0.001):
-        if abs(m / s - 1) < 0.03: return s
-    return None
+    """Don vi gia lech nhau boi luy thua 1000 (1, 1000, 0.001). Cho phep he so dieu chinh den ~x2."""
+    if not (m > 0) or not np.isfinite(m): return None
+    s = 10 ** (3 * round(np.log10(m) / 3))
+    return s if 0.5 <= m / s <= 2.0 and s in (1.0, 1000.0, 0.001) else None
 
 def frac(ours, ref, scale):
     return float((np.abs(ours / (ref * scale) - 1) <= TOL).mean())
@@ -102,12 +103,24 @@ def analyse(tkr, ours, fv, fd, probe_all):
         m = ours.merge(d, on="date", how="inner")
         if len(m) >= 50:
             s = snap_scale(float(np.median(m["close"] / m["c"])))
-            if s is not None: row["match_dchart"] = frac(m["close"], m["c"], s)
+            if s is not None:
+                row["match_dchart"] = frac(m["close"], m["c"], s)
+                if fv is None:
+                    row["n_common"] = len(m); row["scale"] = s
+                    q = (m["close"] / (m["c"] * s)).values
+                    for i in range(1, len(m)):
+                        ch = q[i] / q[i - 1] - 1
+                        if abs(ch) > EVT:
+                            events.append(dict(ticker=tkr, date=m["date"].iloc[i].date(), k_truoc=q[i - 1], k_sau=q[i], doi_he_so=ch))
+                    row["n_events"] = len(events)
     # ket luan
     if fv is None and fd is None:
         row["verdict"] = "CHUA_KIEM_CHUNG_LOI_MANG"
     elif fv is None:
-        row["verdict"] = "CHI_CO_DCHART_KHONG_PHAN_BIET_GOC_DIEU_CHINH"
+        if row["scale"] == "" or row["n_common"] < 0.9 * len(ours): row["verdict"] = "DCHART_KHONG_DU_NGAY_HOAC_KHONG_RA_TY_LE"
+        elif row["n_events"] > 0: row["verdict"] = "CO_SU_KIEN_THEO_DCHART"
+        elif row["match_dchart"] >= OKFRAC: row["verdict"] = "KHOP_DCHART_KHONG_SU_KIEN_(CAN_XAC_NHAN_DCHART_LA_GIA_DIEU_CHINH)"
+        else: row["verdict"] = "KHONG_KHOP_DCHART_CAN_XEM"
     elif row["scale"] == "" or row["n_common"] < 0.9 * len(ours):
         row["verdict"] = "KHONG_DU_NGAY_HOAC_KHONG_RA_TY_LE"
     else:
@@ -129,12 +142,24 @@ def main():
     if h != cfg["zip_sha256"]:
         print("HASH KHONG KHOP", h); sys.exit(2)
     zf = zipfile.ZipFile(io.BytesIO(raw)); names = [n for n in zf.namelist() if n.lower().endswith(".csv")]
-    data = {}
+    data, listing = {}, []
     for n in names:
         tkr = os.path.splitext(os.path.basename(n))[0].upper().split("_")[0].split(".")[0].split("-")[0]
-        tmp = os.path.join(out, "_tmp.csv"); open(tmp, "wb").write(zf.read(n))
-        data[tkr] = load_csv(tmp)[["date", "close"]].reset_index(drop=True); os.remove(tmp)
-    print("Ma doc duoc:", len(data), sorted(data))
+        try:
+            df = load_csv(io.BytesIO(zf.read(n)))[["date", "close"]].reset_index(drop=True)
+            if len(df) < 200: raise ValueError(f"chi {len(df)} dong")
+            if tkr in data: raise ValueError("trung ten ma")
+            data[tkr] = df; listing.append(dict(file=n, dung="GIA", ticker=tkr, rows=len(df), ghi_chu=""))
+        except Exception as e:
+            cols = ""
+            try: cols = "|".join(pd.read_csv(io.BytesIO(zf.read(n)), nrows=1).columns)
+            except Exception: pass
+            listing.append(dict(file=n, dung="BO_QUA", ticker="", rows="", ghi_chu=f"{str(e)[:120]} cot={cols}"))
+    pd.DataFrame(listing).to_csv(out + "/zip_listing.csv", index=False)
+    print("Tong CSV:", len(names), "| file gia:", len(data), "| bo qua:", len(names) - len(data))
+    print("Ma doc duoc:", sorted(data))
+    if not data:
+        print("KHONG co file gia hop le"); sys.exit(3)
     probe, rows, evs, a17 = [], [], [], []
     for tkr in sorted(data):
         o = data[tkr]; d0 = str(o["date"].min().date()); d1 = str(o["date"].max().date())
@@ -175,12 +200,13 @@ def main():
     L = ["# DATA-CHECK-ADJ-01 - BAO CAO", "", f"Thoi diem chay (UTC): {datetime.now(timezone.utc).isoformat(timespec='seconds')}",
          f"ZIP SHA-256: {h} (khop cau hinh)", f"So ma: {len(R)}; so phien vuot bien {BAND:.1%} trong du lieu cua ta: {len(a17)}", "",
          "Chi doc. Khong tin hieu, khong loi nhuan, khong sua du lieu goc. Endpoint nguon chua duoc xac minh truoc khi chay: xem probe.csv.", "",
-         "## Ket luan theo ma"] + [f"- {k}: {v}" for k, v in vc.items()] + ["", "| Ma | Ket luan | khop goc | khop DC | su kien |", "|---|---|---|---|---|"]
+         "## Ket luan theo ma"] + [f"- {k}: {v}" for k, v in vc.items()] + ["", "| Ma | Ket luan | khop goc | khop DC | khop dchart | su kien |", "|---|---|---|---|---|---|"]
     for _, x in R.iterrows():
-        L.append(f"| {x.ticker} | {x.verdict} | {x.match_raw:.3f} | {x.match_adj:.3f} | {x.n_events} |" if pd.notna(x.match_raw) else f"| {x.ticker} | {x.verdict} | - | - | - |")
+        f3 = lambda v: "-" if pd.isna(v) else f"{v:.3f}"
+        L.append(f"| {x.ticker} | {x.verdict} | {f3(x.match_raw)} | {f3(x.match_adj)} | {f3(x.match_dchart)} | {x.n_events} |")
     ok = int((pd.DataFrame(probe)["status"] == 200).sum()) if probe else 0
     L += ["", f"Yeu cau nguon thanh cong: {ok}/{len(probe)} (chi tiet probe.csv)", "",
-          "Quy uoc: CHUA_KIEM_CHUNG_LOI_MANG la loi mang/nguon, KHONG phai ket luan ve du lieu; khong loai ma vi ly do nay."]
+          "Neu chi co dchart: ket qua chi dung neu dchart la gia DIEU CHINH; can doi chieu tay 1 ma co su kien da biet.", "Quy uoc: CHUA_KIEM_CHUNG_LOI_MANG la loi mang/nguon, KHONG phai ket luan ve du lieu; khong loai ma vi ly do nay."]
     open(out + "/REPORT.md", "w").write("\n".join(L) + "\n")
     print("\n".join(L))
 

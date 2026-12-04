@@ -36,7 +36,10 @@ jobs:
           for h in finfo-api.vndirect.com.vn dchart-api.vndirect.com.vn; do
             echo "== $h"; getent hosts $h || echo "DNS FAIL"; curl -sS -m 20 -o /dev/null -w "%{http_code}\n" "https://$h/" || true
           done
+          echo "== finfo mau"; curl -sS -m 30 "https://finfo-api.vndirect.com.vn/v4/stock_prices?sort=date&q=code:FPT~date:gte:2023-11-01~date:lte:2023-11-10&size=5" | head -c 600 || true
+          echo; echo "== dchart mau"; curl -sS -m 30 "https://dchart-api.vndirect.com.vn/dchart/history?symbol=FPT&resolution=D&from=1698800000&to=1699600000" | head -c 600 || true
       - name: Chay doi chieu
+        shell: bash
         run: |
           python maobv_adjcheck.py --config maobv_adjcheck_config.json --out-dir results 2>&1 | tee run.log
           cp run.log results/run.log
